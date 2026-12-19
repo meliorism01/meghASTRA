@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowRight, BarChart3, Globe, Layers, Zap } from 'lucide-react';
 import { TrafficCurveEditor } from '@/components/charts/TrafficCurveEditor';
 import { MetricCard, PageHeader } from '@/components/common/UIPrimitives';
+import { SimulationCommandCenterPanel } from '@/components/simulation/SimulationCommandCenterPanel';
 import { useCloudWiseStore } from '@/store/useCloudWiseStore';
 
 export function WorkloadSimulatorPage() {
@@ -117,6 +118,8 @@ export function WorkloadSimulatorPage() {
         onChangeHour={setHourlyTrafficValue}
         onChangeCurve={setHourlyTrafficCurve}
       />
+
+      <SimulationCommandCenterPanel useOrgAuth={true} />
     </div>
   );
 }

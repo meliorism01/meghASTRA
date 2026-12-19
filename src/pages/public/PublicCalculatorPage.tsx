@@ -49,6 +49,7 @@ import {
 } from '@/components/charts/ChartPrimitives';
 import { TrafficCurveEditor } from '@/components/charts/TrafficCurveEditor';
 import { WebsiteUrlAssessmentPanel } from '@/components/calculator/WebsiteUrlAssessmentPanel';
+import { SimulationCommandCenterPanel } from '@/components/simulation/SimulationCommandCenterPanel';
 import { SoundFieldCanvas } from '@/components/common/SoundFieldCanvas';
 import {
   EpistemicBadge,
@@ -66,6 +67,11 @@ import {
   OFFICIAL_AUTOSCALING_DEFAULTS,
 } from '@/constants/rateCard';
 import { submitBackendEstimate } from '@/services/api/cloudwiseApi';
+import {
+  FullSimulationJobDto,
+  MultiCloudComparisonDto,
+  simulationEngineApi,
+} from '@/services/api/simulationEngineApi';
 import {
   publicCalculatorApi,
   PublicScenarioRecord,
@@ -100,12 +106,17 @@ export function PublicCalculatorPage() {
     applyApplicationTemplate,
     setHourlyTrafficValue,
     setHourlyTrafficCurve,
+    updateArchitectureMeta,
     updateAutoscalingPolicy,
+    addArchitectureNode,
+    removeResourceNode,
     resetAutoscalingToHackathonDefaults,
   } = useCloudWiseStore();
 
   const initialMode: EntryMode =
-    searchParams.get('mode') === 'website' || Boolean(searchParams.get('auditId'))
+    searchParams.get('mode') === 'manual' || Boolean(searchParams.get('tab'))
+      ? 'manual'
+      : searchParams.get('mode') === 'website' || Boolean(searchParams.get('auditId'))
       ? 'website'
       : 'manual';
   const initialTab = (searchParams.get('tab') as CalcTab) || 'requirements';
@@ -114,6 +125,14 @@ export function PublicCalculatorPage() {
   const [activeAuditId, setActiveAuditId] = useState<string | null>(
     searchParams.get('auditId')
   );
+  const [activeJobId, setActiveJobId] = useState<string | null>(
+    searchParams.get('jobId')
+  );
+  const [latestSimJob, setLatestSimJob] = useState<FullSimulationJobDto | null>(null);
+  const [latestMultiCloud, setLatestMultiCloud] = useState<MultiCloudComparisonDto | null>(null);
+  const [combinedExportBusy, setCombinedExportBusy] = useState(false);
+  const [newNodeName, setNewNodeName] = useState('');
+  const [newNodeCat, setNewNodeCat] = useState<'cache' | 'cdn' | 'load-balancer' | 'database' | 'compute'>('cache');
   const [activeTab, setActiveTab] = useState<CalcTab>(initialTab);
   const [simTab, setSimTab] = useState<SimSubTab>(initialSim);
 
@@ -177,6 +196,15 @@ export function PublicCalculatorPage() {
     setActiveAuditId(aid);
     const next: Record<string, string> = { mode: entryMode };
     if (aid) next.auditId = aid;
+    if (activeJobId) next.jobId = activeJobId;
+    setSearchParams(next, { replace: true });
+  };
+
+  const handleJobIdPersist = (jid: string | null) => {
+    setActiveJobId(jid);
+    const next: Record<string, string> = { mode: 'manual', tab: activeTab };
+    if (activeAuditId) next.auditId = activeAuditId;
+    if (jid) next.jobId = jid;
     setSearchParams(next, { replace: true });
   };
 
@@ -185,6 +213,7 @@ export function PublicCalculatorPage() {
     setActiveTab(tab);
     const next: Record<string, string> = { mode: 'manual', tab };
     if (activeAuditId) next.auditId = activeAuditId;
+    if (activeJobId) next.jobId = activeJobId;
     setSearchParams(next);
   };
 
@@ -605,22 +634,23 @@ export function PublicCalculatorPage() {
             />
           </div>
 
-          {/* 6-Step Journey A Navigation Bar */}
+          {/* 6-Phase Journey A Product Pipeline (DESIGN → RECOMMEND → CALCULATE → BLUEPRINT → SIMULATE & COMPARE → EXPORT) */}
           <div className="cw-card p-1.5 flex flex-wrap items-center gap-1.5 bg-[#F6F9FC]">
             {(
               [
-                ['requirements', '1. Infrastructure Requirements'],
-                ['models', '2. 8-Model Cloud Comparison'],
-                ['costs', '3. Cost Calculator & Break-Even'],
-                ['simulate', '4. 5 Infrastructure Simulators'],
-                ['results', '5. Blueprint & Export Report'],
-                ['scenarios', `6. Saved Scenarios (${dbScenarios.length})`],
+                ['requirements', 'Phase 1 · Infrastructure Requirements'],
+                ['models', 'Phase 2 · Cloud Comparison'],
+                ['costs', 'Phase 3 · Cost Calculation'],
+                ['results', 'Phase 4 · Infrastructure Blueprint (IRM)'],
+                ['simulate', 'Phase 5 · Simulation & Multi-Cloud Lab'],
+                ['scenarios', `Phase 6 · Final Report & Scenarios (${dbScenarios.length})`],
               ] as const
             ).map(([id, label]) => (
               <button
                 key={id}
+                data-testid={`calc-phase-${id}`}
                 onClick={() => switchTab(id)}
-                className={`px-4 py-2 rounded-full text-xs font-semibold transition-all ${
+                className={`px-3.5 py-2 rounded-full text-xs font-semibold transition-all ${
                   activeTab === id
                     ? 'bg-[#0B0C14] text-white shadow-xs'
                     : 'text-[#425466] hover:text-[#0A2540] hover:bg-white'
@@ -1058,36 +1088,58 @@ export function PublicCalculatorPage() {
           )}
 
           {/* =================================================================
-              TAB 4: 5 INFRASTRUCTURE SIMULATORS (Section 2.D)
+              PHASE 5: PRODUCTION WORKLOAD SIMULATION, k6 LOAD TESTING & MULTI-CLOUD LAB
              ================================================================= */}
           {activeTab === 'simulate' && (
-            <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="inline-flex flex-wrap gap-1.5 bg-[#EEF2F7] p-1 rounded-full border border-[#E3E8EE]">
-                  {(
-                    [
-                      ['autoscaling', '1. Autoscaling (1h Delay)'],
-                      ['performance', '2. Performance'],
-                      ['workload', '3. Workload Stress'],
-                      ['failure', '4. Failure Chaos'],
-                      ['capacity', '5. Capacity Planning'],
-                    ] as const
-                  ).map(([id, label]) => (
-                    <button
-                      key={id}
-                      onClick={() => setSimTab(id)}
-                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
-                        simTab === id
-                          ? 'bg-[#0B0C14] text-white'
-                          : 'text-[#425466] hover:text-[#0A2540]'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                <EpistemicBadge source="simulated" />
-              </div>
+            <div className="space-y-6">
+              <SimulationCommandCenterPanel
+                initialJobId={activeJobId}
+                activeAuditId={activeAuditId}
+                useOrgAuth={false}
+                onJobIdChange={handleJobIdPersist}
+                onComparisonUpdate={setLatestMultiCloud}
+                onActiveJobUpdate={setLatestSimJob}
+              />
+
+              <details className="cw-card p-5 space-y-5">
+                <summary className="cursor-pointer flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <span className="text-sm font-semibold font-display text-[#0A2540]">
+                      24-Hour Diurnal Curve &amp; Multi-Year Horizon Calculators (Autoscaling · Performance · Chaos · Capacity)
+                    </span>
+                    <p className="text-xs text-[#5C6B80]">
+                      Inspect 1-hour VM boot-lag SLA breach curves, multi-month expenditure horizons, and diurnal burst graphs alongside Phase 5 live simulation.
+                    </p>
+                  </div>
+                  <EpistemicBadge source="simulated" />
+                </summary>
+
+                <div className="pt-4 border-t border-[#EEF2F7] space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="inline-flex flex-wrap gap-1.5 bg-[#EEF2F7] p-1 rounded-full border border-[#E3E8EE]">
+                      {(
+                        [
+                          ['autoscaling', '1. Autoscaling (1h Delay)'],
+                          ['performance', '2. Performance'],
+                          ['workload', '3. Workload Stress'],
+                          ['failure', '4. Failure Chaos'],
+                          ['capacity', '5. Capacity Planning'],
+                        ] as const
+                      ).map(([id, label]) => (
+                        <button
+                          key={id}
+                          onClick={() => setSimTab(id)}
+                          className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
+                            simTab === id
+                              ? 'bg-[#0B0C14] text-white'
+                              : 'text-[#425466] hover:text-[#0A2540]'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
 
               {simTab === 'autoscaling' && (
                 <div className="space-y-5">
@@ -1454,11 +1506,13 @@ export function PublicCalculatorPage() {
                   </div>
                 </div>
               )}
+                </div>
+              </details>
             </div>
           )}
 
           {/* =================================================================
-              TAB 5: GENERATED ARCHITECTURE BLUEPRINT & EXPORTABLE REPORT (2.E)
+              PHASE 4: EDITABLE CANONICAL INFRASTRUCTURE BLUEPRINT (IRM)
              ================================================================= */}
           {activeTab === 'results' && (
             <div className="space-y-6">
@@ -1466,7 +1520,7 @@ export function PublicCalculatorPage() {
                 <div className="lg:col-span-7 cw-card p-6 space-y-4">
                   <div className="flex items-center justify-between">
                     <h2 className="text-base font-semibold font-display text-[#0A2540]">
-                      Recommended Infrastructure Sizing &amp; Rationale
+                      Phase 4 · Canonical Infrastructure Resource Model (IRM) Blueprint
                     </h2>
                     <StatusPill status={`${archRec.confidencePct}% Deterministic Fit`} tone="emerald" />
                   </div>
@@ -1496,6 +1550,82 @@ export function PublicCalculatorPage() {
                       </div>
                     </div>
                   </div>
+
+                  {/* Interactive Canonical IRM Feature Toggles */}
+                  <div className="p-3.5 rounded-xl bg-[#F6F9FC] border border-[#E3E8EE] space-y-3 text-xs">
+                    <div className="font-mono text-[10.5px] font-semibold text-[#2459C9]">
+                      CUSTOMIZE CANONICAL IRM BEFORE PHASE 5 SIMULATION
+                    </div>
+                    <div className="flex flex-wrap items-center gap-4">
+                      <label className="inline-flex items-center gap-1.5 font-semibold cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={architecture.cdnEnabled}
+                          onChange={(e) => updateArchitectureMeta({ cdnEnabled: e.target.checked })}
+                        />
+                        Edge CDN
+                      </label>
+                      <label className="inline-flex items-center gap-1.5 font-semibold cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={architecture.cacheEnabled}
+                          onChange={(e) => updateArchitectureMeta({ cacheEnabled: e.target.checked })}
+                        />
+                        Redis Cache
+                      </label>
+                      <label className="inline-flex items-center gap-1.5 font-semibold cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={architecture.multiAz}
+                          onChange={(e) => updateArchitectureMeta({ multiAz: e.target.checked })}
+                        />
+                        Multi-AZ HA
+                      </label>
+                      <label className="inline-flex items-center gap-1.5 font-semibold cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={architecture.wafEnabled}
+                          onChange={(e) => updateArchitectureMeta({ wafEnabled: e.target.checked })}
+                        />
+                        Managed WAF
+                      </label>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <select
+                        value={newNodeCat}
+                        onChange={(e) =>
+                          setNewNodeCat(
+                            e.target.value as 'cache' | 'cdn' | 'load-balancer' | 'database' | 'compute'
+                          )
+                        }
+                        className="px-2.5 py-1.5 border rounded-lg bg-white font-semibold"
+                      >
+                        <option value="cache">Cache Node</option>
+                        <option value="cdn">Edge CDN</option>
+                        <option value="load-balancer">Load Balancer</option>
+                        <option value="database">Read Replica DB</option>
+                        <option value="compute">Compute Pool</option>
+                      </select>
+                      <input
+                        value={newNodeName}
+                        onChange={(e) => setNewNodeName(e.target.value)}
+                        placeholder="Add IRM component (e.g., Redis Session Cluster)"
+                        className="flex-1 min-w-[180px] px-3 py-1.5 border rounded-lg bg-white"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const label = newNodeName.trim() || `Custom ${newNodeCat.toUpperCase()} Tier`;
+                          addArchitectureNode(newNodeCat, label);
+                          setNewNodeName('');
+                        }}
+                        className="cw-btn-secondary px-3 py-1.5 font-semibold"
+                      >
+                        + Add IRM Node
+                      </button>
+                    </div>
+                  </div>
+
                   <ul className="space-y-1.5 text-xs text-[#425466] list-disc pl-5">
                     {archRec.serviceModelRationale.map((r, i) => (
                       <li key={i}>{r}</li>
@@ -1507,35 +1637,37 @@ export function PublicCalculatorPage() {
 
                   <div className="pt-3 border-t border-[#EEF2F7] flex flex-wrap gap-2.5">
                     <button
-                      onClick={handleExportMarkdownReport}
-                      className="cw-btn-primary px-4 py-2 text-xs font-semibold inline-flex items-center gap-1.5"
+                      type="button"
+                      onClick={() => switchTab('simulate')}
+                      className="cw-btn-cobalt px-4 py-2 text-xs font-semibold inline-flex items-center gap-1.5"
                     >
-                      <Download className="w-3.5 h-3.5" /> Export Markdown Report
+                      <span>Proceed to Phase 5: Live Simulation &amp; Multi-Cloud Lab</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                     <button
-                      onClick={handleExportJsonReport}
+                      onClick={handleExportMarkdownReport}
                       className="cw-btn-secondary px-4 py-2 text-xs font-semibold inline-flex items-center gap-1.5"
                     >
-                      <Download className="w-3.5 h-3.5" /> Export JSON Spec
+                      <Download className="w-3.5 h-3.5" /> Export Markdown Spec
                     </button>
                   </div>
                 </div>
 
-                {/* Basic Generated Topology View (Section 8 Boundary: Basic view in Calculator, Full Editor in Platform) */}
+                {/* Editable Canonical IRM Topology Nodes */}
                 <div className="lg:col-span-5 ut-dark-cosmos rounded-[24px] p-6 text-white flex flex-col justify-between gap-4">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-mono text-[#7DB8FF]">
-                      GENERATED TOPOLOGY PREVIEW
+                      CANONICAL IRM TOPOLOGY ({architecture.resources.length} NODES)
                     </span>
                     <span className="px-2.5 py-0.5 rounded-full bg-white/10 text-[10px] font-mono">
-                      Read-Only View
+                      Editable IRM v1.0.0
                     </span>
                   </div>
-                  <div className="space-y-2 text-xs">
-                    {architecture.resources.slice(0, 7).map((res) => (
+                  <div className="space-y-2 text-xs max-h-[380px] overflow-y-auto pr-1">
+                    {architecture.resources.map((res) => (
                       <div
                         key={res.id}
-                        className="rounded-xl bg-white/[0.07] border border-white/[0.12] px-3.5 py-2.5 flex items-center justify-between"
+                        className="rounded-xl bg-white/[0.07] border border-white/[0.12] px-3.5 py-2.5 flex items-center justify-between gap-2"
                       >
                         <div>
                           <div className="font-semibold text-white">{res.name}</div>
@@ -1543,14 +1675,26 @@ export function PublicCalculatorPage() {
                             {res.category.toUpperCase()} · {res.replicas}× replica(s)
                           </div>
                         </div>
-                        <span className="font-mono text-xs text-[#6EE7B7]">
-                          {res.monthlyCostINR > 0 ? `${formatINR(res.monthlyCostINR)}/mo` : 'Edge'}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs text-[#6EE7B7]">
+                            {res.monthlyCostINR > 0 ? `${formatINR(res.monthlyCostINR)}/mo` : 'Edge'}
+                          </span>
+                          {architecture.resources.length > 3 && (
+                            <button
+                              type="button"
+                              onClick={() => removeResourceNode(res.id)}
+                              className="text-rose-300 hover:text-rose-200 p-1"
+                              title="Remove IRM node"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
                       </div>
                     ))}
                   </div>
                   <p className="text-[11px] text-[#C8D8F0]">
-                    Need drag-and-drop React Flow editing, custom node wiring, and OpenTofu provisioning? Continue to the full MEGHASTRA Platform below.
+                    Phase 5 Simulation &amp; Multi-Cloud Comparison automatically inherits this Canonical IRM configuration as Configuration A (Baseline).
                   </p>
                 </div>
               </div>
@@ -1558,10 +1702,81 @@ export function PublicCalculatorPage() {
           )}
 
           {/* =================================================================
-              TAB 6: ANONYMOUS DB SCENARIOS, COMPARE & REVOCABLE SHARE LINKS (Sec 6)
+              PHASE 6: FINAL COMBINED REPORT EXPORT & SAVED SCENARIOS
              ================================================================= */}
           {activeTab === 'scenarios' && (
             <div className="space-y-6">
+              {/* Combined Phase 1-6 Report Export Card */}
+              <div className="cw-card p-6 space-y-4 border-[#CFE8FF] bg-gradient-to-r from-[#F8FBFF] to-white">
+                <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="text-[11px] font-mono font-semibold text-[#2459C9]">
+                      PHASE 6 · UNIFIED INFRASTRUCTURE, COST, MULTI-CLOUD &amp; SIMULATION REPORT
+                    </div>
+                    <h2 className="text-base font-semibold font-display text-[#0A2540]">
+                      Export Combined Assessment Report (PDF, JSON &amp; Markdown)
+                    </h2>
+                    <p className="text-xs text-[#5C6B80]">
+                      Consolidates Website Intelligence findings, Canonical IRM architecture, deterministic cost breakdowns, side-by-side multi-cloud comparisons, simulation telemetry ({latestSimJob?.jobId ?? 'Baseline'}), bottleneck diagnostics, and Qwen AI recommendations.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      data-testid="phase6-export-pdf-btn"
+                      disabled={combinedExportBusy}
+                      onClick={async () => {
+                        setCombinedExportBusy(true);
+                        try {
+                          await simulationEngineApi.downloadCombinedPdf(
+                            {
+                              jobId: activeJobId ?? latestSimJob?.jobId,
+                              simulationJob: latestSimJob ?? undefined,
+                              multiCloudComparison: latestMultiCloud ?? undefined,
+                            },
+                            false
+                          );
+                        } finally {
+                          setCombinedExportBusy(false);
+                        }
+                      }}
+                      className="cw-btn-cobalt px-4 py-2 text-xs font-semibold inline-flex items-center gap-1.5"
+                    >
+                      <Download className="w-3.5 h-3.5" /> Download Combined PDF
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="phase6-export-json-btn"
+                      disabled={combinedExportBusy}
+                      onClick={async () => {
+                        setCombinedExportBusy(true);
+                        try {
+                          await simulationEngineApi.downloadCombinedJson(
+                            {
+                              jobId: activeJobId ?? latestSimJob?.jobId,
+                              simulationJob: latestSimJob ?? undefined,
+                              multiCloudComparison: latestMultiCloud ?? undefined,
+                            },
+                            false
+                          );
+                        } finally {
+                          setCombinedExportBusy(false);
+                        }
+                      }}
+                      className="cw-btn-secondary px-4 py-2 text-xs font-semibold inline-flex items-center gap-1.5"
+                    >
+                      <FileText className="w-3.5 h-3.5" /> Export Combined JSON
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleExportMarkdownReport}
+                      className="cw-btn-secondary px-3.5 py-2 text-xs font-semibold inline-flex items-center gap-1.5"
+                    >
+                      <Download className="w-3.5 h-3.5" /> Export .md
+                    </button>
+                  </div>
+                </div>
+              </div>
               <div className="cw-card p-5 flex flex-wrap items-center gap-3">
                 <input
                   value={scenarioTitle}
