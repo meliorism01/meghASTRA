@@ -241,11 +241,14 @@ export function WebsiteIntelligencePage({ standalonePublic = false }: { standalo
   };
 
   const handleRetryAi = async () => {
-    if (!currentAudit || !useAuthEndpoints) return;
+    if (!currentAudit) return;
     setRetryingAi(true);
     setErrorBanner(null);
     try {
-      const refreshed = await websiteIntelligenceApi.retryAiAnalysis(currentAudit.auditId);
+      const refreshed = await websiteIntelligenceApi.retryAiAnalysis(
+        currentAudit.auditId,
+        useAuthEndpoints
+      );
       setCurrentAudit(refreshed);
       if (refreshed.questionnaire) hydrateQuestionnaireDraft(refreshed);
     } catch (err) {

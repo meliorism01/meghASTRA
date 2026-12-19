@@ -29,6 +29,7 @@ import {
   FileText,
   Flame,
   Gauge,
+  Globe,
   Link2,
   Link2Off,
   Network,
@@ -47,6 +48,7 @@ import {
   CloudWiseChartTooltip,
 } from '@/components/charts/ChartPrimitives';
 import { TrafficCurveEditor } from '@/components/charts/TrafficCurveEditor';
+import { WebsiteUrlAssessmentPanel } from '@/components/calculator/WebsiteUrlAssessmentPanel';
 import { SoundFieldCanvas } from '@/components/common/SoundFieldCanvas';
 import {
   EpistemicBadge,
@@ -83,6 +85,7 @@ import {
   runPerformanceSimulation,
 } from '@/utils/calculations';
 
+type EntryMode = 'website' | 'manual';
 type CalcTab = 'requirements' | 'models' | 'costs' | 'simulate' | 'results' | 'scenarios';
 type SimSubTab = 'autoscaling' | 'performance' | 'workload' | 'failure' | 'capacity';
 
@@ -101,8 +104,16 @@ export function PublicCalculatorPage() {
     resetAutoscalingToHackathonDefaults,
   } = useCloudWiseStore();
 
+  const initialMode: EntryMode =
+    searchParams.get('mode') === 'website' || Boolean(searchParams.get('auditId'))
+      ? 'website'
+      : 'manual';
   const initialTab = (searchParams.get('tab') as CalcTab) || 'requirements';
   const initialSim = (searchParams.get('sim') as SimSubTab) || 'autoscaling';
+  const [entryMode, setEntryMode] = useState<EntryMode>(initialMode);
+  const [activeAuditId, setActiveAuditId] = useState<string | null>(
+    searchParams.get('auditId')
+  );
   const [activeTab, setActiveTab] = useState<CalcTab>(initialTab);
   const [simTab, setSimTab] = useState<SimSubTab>(initialSim);
 
@@ -141,15 +152,40 @@ export function PublicCalculatorPage() {
   }, []);
 
   useEffect(() => {
+    const m = searchParams.get('mode') as EntryMode | null;
+    const aid = searchParams.get('auditId');
+    if (m === 'website' || m === 'manual') setEntryMode(m);
+    if (aid) {
+      setActiveAuditId(aid);
+      if (!m) setEntryMode('website');
+    }
     const t = searchParams.get('tab') as CalcTab | null;
     if (t) setActiveTab(t);
     const s = searchParams.get('sim') as SimSubTab | null;
     if (s) setSimTab(s);
   }, [searchParams]);
 
+  const switchEntryMode = (mode: EntryMode) => {
+    setEntryMode(mode);
+    const next: Record<string, string> = { mode };
+    if (activeAuditId) next.auditId = activeAuditId;
+    if (mode === 'manual') next.tab = activeTab;
+    setSearchParams(next);
+  };
+
+  const handleAuditIdPersist = (aid: string | null) => {
+    setActiveAuditId(aid);
+    const next: Record<string, string> = { mode: entryMode };
+    if (aid) next.auditId = aid;
+    setSearchParams(next, { replace: true });
+  };
+
   const switchTab = (tab: CalcTab) => {
+    setEntryMode('manual');
     setActiveTab(tab);
-    setSearchParams({ tab });
+    const next: Record<string, string> = { mode: 'manual', tab };
+    if (activeAuditId) next.auditId = activeAuditId;
+    setSearchParams(next);
   };
 
   // Deterministic Calculations
@@ -452,8 +488,93 @@ export function PublicCalculatorPage() {
             </NoticeBanner>
           )}
 
-          {/* Live Summary Strip */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+          {/* DUAL ASSESSMENT ENTRY SELECTOR (PHASE 4: WEBSITE URL vs MANUAL CONFIGURATION) */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <button
+              type="button"
+              onClick={() => switchEntryMode('website')}
+              className={`p-5 rounded-2xl border text-left transition-all flex flex-col justify-between gap-3 ${
+                entryMode === 'website'
+                  ? 'border-[2px] border-[#2459C9] bg-[#F0F7FF] shadow-sm'
+                  : 'border-[#E3E8EE] bg-white hover:bg-[#F8FAFC]'
+              }`}
+            >
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#EAF4FF] border border-[#CFE8FF] text-[10.5px] font-mono font-semibold text-[#2459C9]">
+                    <Globe className="w-3.5 h-3.5" />
+                    ENTRY A · START WITH WEBSITE URL
+                  </span>
+                  {activeAuditId && (
+                    <span className="text-[10.5px] font-mono text-[#059669] font-semibold">
+                      ● Active Audit: {activeAuditId}
+                    </span>
+                  )}
+                </div>
+                <div className="text-base font-semibold font-display text-[#0A2540]">
+                  Analyze an Existing Website
+                </div>
+                <p className="text-xs text-[#425466] leading-relaxed">
+                  Enter your website URL. MEGHASTRA will inspect its publicly observable technology, infrastructure signals, performance and security posture before recommending cloud infrastructure.
+                </p>
+              </div>
+              <div className="text-[11px] font-semibold text-[#2459C9] inline-flex items-center gap-1">
+                <span>
+                  {entryMode === 'website'
+                    ? 'Active: Live Crawler + Local Qwen AI + Reverse IRM'
+                    : 'Switch to Website URL Assessment'}
+                </span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => switchEntryMode('manual')}
+              className={`p-5 rounded-2xl border text-left transition-all flex flex-col justify-between gap-3 ${
+                entryMode === 'manual'
+                  ? 'border-[2px] border-[#0A2540] bg-[#F8FAFC] shadow-sm'
+                  : 'border-[#E3E8EE] bg-white hover:bg-[#F8FAFC]'
+              }`}
+            >
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#EEF2F7] border border-[#CBD5E1] text-[10.5px] font-mono font-semibold text-[#0A2540]">
+                    <Calculator className="w-3.5 h-3.5 text-[#2459C9]" />
+                    ENTRY B · START WITH MANUAL CONFIGURATION
+                  </span>
+                  <span className="text-[10.5px] font-mono text-[#5C6B80]">
+                    {workload.expectedUsers.toLocaleString('en-IN')} users · {workload.peakRps} RPS
+                  </span>
+                </div>
+                <div className="text-base font-semibold font-display text-[#0A2540]">
+                  Configure Workload &amp; Simulators Directly
+                </div>
+                <p className="text-xs text-[#425466] leading-relaxed">
+                  Specify application type, monthly &amp; concurrent users, 24-hour RPS curve, storage, data residency, OS control, and SLA targets—or refine parameters imported from a Website URL audit.
+                </p>
+              </div>
+              <div className="text-[11px] font-semibold text-[#0A2540] inline-flex items-center gap-1">
+                <span>
+                  {entryMode === 'manual'
+                    ? 'Active: 6-Step Manual Calculator & Simulator Suite'
+                    : 'Switch to Manual Workload & Simulators (Zero Data Loss)'}
+                </span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </div>
+            </button>
+          </div>
+
+          {entryMode === 'website' ? (
+            <WebsiteUrlAssessmentPanel
+              initialAuditId={activeAuditId}
+              onAuditIdChange={handleAuditIdPersist}
+              onSyncToManualTab={(targetTab) => switchTab(targetTab)}
+            />
+          ) : (
+            <>
+              {/* Live Summary Strip */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
             <MetricCard
               label="Recommended Model"
               value={`${archRec.recommendedServiceModel} · ${archRec.recommendedDeploymentModel.replace(' Cloud', '')}`}
@@ -1606,6 +1727,8 @@ export function PublicCalculatorPage() {
                 </>
               )}
             </div>
+          )}
+            </>
           )}
 
           {/* =================================================================

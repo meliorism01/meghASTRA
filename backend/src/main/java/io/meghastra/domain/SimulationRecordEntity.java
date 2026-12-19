@@ -19,6 +19,9 @@ public class SimulationRecordEntity {
   @Column(name = "project_id", length = 64)
   private String projectId;
 
+  @Column(name = "audit_id", length = 64)
+  private String auditId;
+
   @Column(name = "simulation_type", nullable = false, length = 48)
   private String simulationType;
 
@@ -72,6 +75,8 @@ public class SimulationRecordEntity {
   public String getId() { return id; }
   public String getOrganizationId() { return organizationId; }
   public String getProjectId() { return projectId; }
+  public String getAuditId() { return auditId; }
+  public void setAuditId(String auditId) { this.auditId = auditId; }
   public String getSimulationType() { return simulationType; }
   public String getInputsJson() { return inputsJson; }
   public String getAssumptionsJson() { return assumptionsJson; }

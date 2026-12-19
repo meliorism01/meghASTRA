@@ -60,6 +60,78 @@ export interface WebsiteReportSectionDto {
   bullets: string[];
 }
 
+export interface ReverseIrmNodeDto {
+  id: string;
+  name: string;
+  resourceId: string;
+  category: string;
+  provider: string;
+  region: string;
+  projectId: string;
+  workspaceId: string;
+  environment: string;
+  serviceModel: 'IaaS' | 'PaaS' | 'SaaS';
+  tier?: 'small' | 'medium' | 'large';
+  replicas: number;
+  vcpu?: number;
+  memoryGB?: number;
+  storageGB?: number;
+  capacityRps?: number;
+  status: string;
+  health: string;
+  utilizationPct: number;
+  monthlyCostINR: number;
+  dependencies: string[];
+  position: { x: number; y: number };
+  reason: string;
+  config: Record<string, string | number | boolean>;
+  isSimulated: boolean;
+}
+
+export interface ReverseIrmArchitectureDto {
+  auditId: string;
+  version: string;
+  updatedAt: string;
+  serviceModel: 'IaaS' | 'PaaS' | 'SaaS';
+  deploymentModel: 'Public Cloud' | 'Private Cloud' | 'Hybrid Cloud' | 'Community Cloud';
+  primaryProvider: string;
+  primaryRegion: string;
+  multiAz: boolean;
+  cdnEnabled: boolean;
+  wafEnabled: boolean;
+  cacheEnabled: boolean;
+  automatedBackups: boolean;
+  monitoringEnabled: boolean;
+  autoscaling: {
+    enabled: boolean;
+    minInstances: number;
+    maxInstances: number;
+    targetUtilizationPct: number;
+    scaleUpDelayHours: number;
+    cooldownMinutes: number;
+    instanceTier: 'small' | 'medium' | 'large';
+    predictivePrewarm: boolean;
+  };
+  resources: ReverseIrmNodeDto[];
+  relationships: Array<{ id: string; source: string; target: string; protocol: string }>;
+  openTofuHcl: string;
+}
+
+export interface WebsiteSimulationRecordDto {
+  simulationId: string;
+  auditId?: string;
+  preset?: string;
+  simulationType: string;
+  provenance: string;
+  inputs: Record<string, unknown>;
+  assumptions: Record<string, unknown>;
+  results: Record<string, unknown>;
+  slaBreachCount: number;
+  estimatedMonthlyINR: number;
+  recommendations?: string[];
+  executedAt: string;
+}
+
 export interface WebsiteReportDto {
   reportId: string;
   reportTitle: string;
@@ -73,6 +145,9 @@ export interface WebsiteReportDto {
   reportStatus: string;
   modelSummary: string;
   deterministicCost: Record<string, unknown>;
+  reverseIrm?: ReverseIrmArchitectureDto;
+  workloadProfile?: Record<string, unknown>;
+  simulations?: WebsiteSimulationRecordDto[];
   sections: WebsiteReportSectionDto[];
   findings: Record<string, unknown>;
   normalizedEvidence: NormalizedEvidenceFinding[];
@@ -125,6 +200,9 @@ export interface FullWebsiteAuditDto extends WebsiteAuditStatusDto {
     savedResponses: QuestionnaireResponseInput[];
   };
   report?: WebsiteReportDto;
+  reverseIrm?: ReverseIrmArchitectureDto;
+  workloadProfile?: Record<string, unknown>;
+  simulations?: WebsiteSimulationRecordDto[];
 }
 
 export interface ModelRuntimeStatusDto {
@@ -147,7 +225,7 @@ function getPublicHeaders(): Record<string, string> {
 
 async function publicRequest<T>(
   path: string,
-  method: 'GET' | 'POST' = 'GET',
+  method: 'GET' | 'POST' | 'PUT' = 'GET',
   body?: unknown
 ): Promise<T> {
   const base = getConfiguredApiBaseUrl().replace(/\/+$/, '');
@@ -259,16 +337,102 @@ export const websiteIntelligenceApi = {
     );
   },
 
-  retryAiAnalysis: async (auditId: string): Promise<FullWebsiteAuditDto> => {
-    const { data } = await requestJson<FullWebsiteAuditDto>(
-      `/api/v1/website-intelligence/audits/${encodeURIComponent(auditId)}/analysis`,
-      {
-        method: 'POST',
-        body: {},
-        timeoutMs: 60000,
-      }
+  retryAiAnalysis: async (
+    auditId: string,
+    isAuthenticated = true
+  ): Promise<FullWebsiteAuditDto> => {
+    if (isAuthenticated) {
+      const { data } = await requestJson<FullWebsiteAuditDto>(
+        `/api/v1/website-intelligence/audits/${encodeURIComponent(auditId)}/analysis`,
+        {
+          method: 'POST',
+          body: {},
+          timeoutMs: 60000,
+        }
+      );
+      return data;
+    }
+    return publicRequest<FullWebsiteAuditDto>(
+      `/api/v1/public/website-intelligence/audits/${encodeURIComponent(auditId)}/analysis`,
+      'POST',
+      {}
     );
-    return data;
+  },
+
+  getReverseArchitecture: async (
+    auditId: string,
+    isAuthenticated: boolean
+  ): Promise<ReverseIrmArchitectureDto> => {
+    if (isAuthenticated) {
+      const { data } = await requestJson<ReverseIrmArchitectureDto>(
+        `/api/v1/website-intelligence/audits/${encodeURIComponent(auditId)}/architecture`
+      );
+      return data;
+    }
+    return publicRequest<ReverseIrmArchitectureDto>(
+      `/api/v1/public/website-intelligence/audits/${encodeURIComponent(auditId)}/architecture`
+    );
+  },
+
+  updateReverseArchitecture: async (
+    auditId: string,
+    patch: Record<string, unknown>,
+    isAuthenticated: boolean
+  ): Promise<ReverseIrmArchitectureDto> => {
+    if (isAuthenticated) {
+      const { data } = await requestJson<ReverseIrmArchitectureDto>(
+        `/api/v1/website-intelligence/audits/${encodeURIComponent(auditId)}/architecture`,
+        {
+          method: 'PUT',
+          body: patch,
+          timeoutMs: 20000,
+        }
+      );
+      return data;
+    }
+    return publicRequest<ReverseIrmArchitectureDto>(
+      `/api/v1/public/website-intelligence/audits/${encodeURIComponent(auditId)}/architecture`,
+      'PUT',
+      patch
+    );
+  },
+
+  runAuditSimulation: async (
+    auditId: string,
+    body: { preset: string; predictivePrewarm?: boolean; monthlyGrowthPct?: number },
+    isAuthenticated: boolean
+  ): Promise<WebsiteSimulationRecordDto> => {
+    if (isAuthenticated) {
+      const { data } = await requestJson<WebsiteSimulationRecordDto>(
+        `/api/v1/website-intelligence/audits/${encodeURIComponent(auditId)}/simulations`,
+        {
+          method: 'POST',
+          body,
+          timeoutMs: 25000,
+        }
+      );
+      return data;
+    }
+    return publicRequest<WebsiteSimulationRecordDto>(
+      `/api/v1/public/website-intelligence/audits/${encodeURIComponent(auditId)}/simulations`,
+      'POST',
+      body
+    );
+  },
+
+  listAuditSimulations: async (
+    auditId: string,
+    isAuthenticated: boolean
+  ): Promise<WebsiteSimulationRecordDto[]> => {
+    if (isAuthenticated) {
+      const { data } = await requestJson<WebsiteSimulationRecordDto[]>(
+        `/api/v1/website-intelligence/audits/${encodeURIComponent(auditId)}/simulations`
+      );
+      return data;
+    }
+    return publicRequest<WebsiteSimulationRecordDto[]>(
+      `/api/v1/public/website-intelligence/audits/${encodeURIComponent(auditId)}/simulations`
+    );
   },
 
   downloadReportPdf: async (auditId: string, isAuthenticated: boolean): Promise<void> => {

@@ -311,6 +311,20 @@ public class DeterministicCloudEngineService {
     breakEven.put("serverCount", onPremServers);
     breakEven.put("timeline", breakEvenTimeline);
 
+    long recommendedThreeYearTco =
+        "On-Premise".equals(recommendedServiceModel)
+            ? onPremUpfront + (onPremMonthlyOpEx * 36L)
+            : recommendedTotal * 36L;
+    long recommendedFiveYearTco =
+        "On-Premise".equals(recommendedServiceModel)
+            ? onPremUpfront + (onPremMonthlyOpEx * 60L)
+            : recommendedTotal * 60L;
+
+    long managedDbMonthly = slaTarget >= 99.95 ? 8640L : 4320L;
+    long managedCacheMonthly = peakRps > 80 ? 2160L : 0L;
+    long loadBalancerMonthly = 1800L;
+    long managedServicesTotal = managedDbMonthly + managedCacheMonthly + loadBalancerMonthly;
+
     Map<String, Object> result = new LinkedHashMap<>();
     result.put("applicationName", appName);
     result.put("pricingSource", "ABES Fictional Demonstration Rate Card (720 hrs/mo)");
@@ -319,10 +333,22 @@ public class DeterministicCloudEngineService {
     result.put("recommendedTier", tierId);
     result.put("estimatedMonthlyCostINR", recommendedTotal);
     result.put("annualEstimatedCostINR", recommendedTotal * 12L);
+    result.put("threeYearTcoINR", recommendedThreeYearTco);
+    result.put("fiveYearTcoINR", recommendedFiveYearTco);
     result.put("onPremiseUpfrontINR", onPremUpfront);
     result.put("onPremiseMonthlyAmortizationINR", onPremAmortized);
     result.put("onPremiseMonthlyMaintenanceINR", onPremMaintenance);
+    result.put("onPremiseThreeYearTcoINR", onPremUpfront + (onPremMonthlyOpEx * 36L));
+    result.put("onPremiseFiveYearTcoINR", onPremUpfront + (onPremMonthlyOpEx * 60L));
+    result.put(
+        "managedServicesBreakdown",
+        Map.of(
+            "managedDbMonthlyINR", managedDbMonthly,
+            "managedCacheMonthlyINR", managedCacheMonthly,
+            "loadBalancerMonthlyINR", loadBalancerMonthly,
+            "totalManagedServicesMonthlyINR", managedServicesTotal));
     result.put("costPerUserINR", Math.round((recommendedTotal * 100.0) / Math.max(1, expectedUsers)) / 100.0);
+    result.put("costPerRequestINR", recommendedTotal / monthlyRequests);
     result.put("costPerMillionRequestsINR", Math.round((recommendedTotal * 1_000_000.0) / monthlyRequests * 100.0) / 100.0);
     result.put("options", options);
     result.put("breakEven", breakEven);
@@ -400,6 +426,17 @@ public class DeterministicCloudEngineService {
   @Transactional
   public Map<String, Object> runSimulation(
       String rawType, Map<String, Object> params, String organizationId, String projectId, String actorEmail) {
+    return runAuditLinkedSimulation(null, rawType, params, organizationId, projectId, actorEmail);
+  }
+
+  @Transactional
+  public Map<String, Object> runAuditLinkedSimulation(
+      String auditId,
+      String rawType,
+      Map<String, Object> params,
+      String organizationId,
+      String projectId,
+      String actorEmail) {
     String type = rawType == null ? "autoscaling" : rawType.trim().toLowerCase(Locale.ROOT);
     Map<String, Object> envelope =
         switch (type) {
@@ -430,9 +467,13 @@ public class DeterministicCloudEngineService {
             breaches,
             estInr,
             actorEmail != null ? actorEmail : "anonymous-calculator");
+    record.setAuditId(auditId);
     simulationRepo.save(record);
 
     envelope.put("simulationId", record.getId());
+    if (auditId != null) {
+      envelope.put("auditId", auditId);
+    }
     envelope.put("executedAt", record.getCreatedAt().toString());
     return envelope;
   }
@@ -963,6 +1004,9 @@ public class DeterministicCloudEngineService {
     m.put("name", name);
     m.put("axis", axis);
     m.put("estimatedMonthlyINR", cost);
+    m.put("annualCostINR", cost * 12L);
+    m.put("threeYearTcoINR", cost * 36L);
+    m.put("fiveYearTcoINR", cost * 60L);
     m.put("suitabilityScore", score);
     m.put("controlLevel", control);
     m.put("elasticity", elasticity);
@@ -999,6 +1043,12 @@ public class DeterministicCloudEngineService {
     m.put("unitCount", unitCount);
     m.put("monthlyCostINR", total);
     m.put("totalMonthlyINR", total);
+    m.put("annualCostINR", total * 12L);
+    boolean isOnPrem = "on-premise".equals(id);
+    long threeYr = isOnPrem ? (amortOnly * 36L) + (maintOnly + storage + transfer) * 36L : total * 36L;
+    long fiveYr = isOnPrem ? (amortOnly * 36L) + (maintOnly + storage + transfer) * 60L : total * 60L;
+    m.put("threeYearTcoINR", threeYr);
+    m.put("fiveYearTcoINR", fiveYr);
     m.put("computeCostINR", compute);
     m.put("computeMonthlyINR", compute);
     m.put("storageCostINR", storage);

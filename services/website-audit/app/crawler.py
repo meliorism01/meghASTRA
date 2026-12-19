@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Set, Tuple
 from urllib.parse import urljoin, urlparse
 
+import certifi
 import httpx
 from bs4 import BeautifulSoup
 
@@ -101,60 +102,71 @@ def measure_tcp_and_tls_timings(
     """Measures actual socket TCP connect duration, TLS handshake duration, and X.509 cert metadata."""
     # Re-resolve right before socket connect to guard against DNS rebinding
     infos = socket.getaddrinfo(hostname, port, type=socket.SOCK_STREAM)
-    selected_ip = None
-    selected_family = socket.AF_INET
+    candidates: List[Tuple[int, str]] = []
+    seen_ips: Set[str] = set()
     for fam, _, _, _, sockaddr in infos:
         candidate_ip = sockaddr[0].split("%", 1)[0]
+        if candidate_ip in seen_ips:
+            continue
         forbidden, _ = is_ip_forbidden(candidate_ip, allow_loopback_for_test)
         if not forbidden:
-            selected_ip = candidate_ip
-            selected_family = fam
-            break
+            seen_ips.add(candidate_ip)
+            candidates.append((fam, candidate_ip))
 
-    if not selected_ip:
+    if not candidates:
         raise SSRFViolationError(f"DNS rebinding guard blocked connection to '{hostname}'.")
 
-    t_tcp_start = time.perf_counter()
-    raw_sock = socket.socket(selected_family, socket.SOCK_STREAM)
-    raw_sock.settimeout(timeout_sec)
-    try:
-        raw_sock.connect((selected_ip, port))
-        tcp_ms = round((time.perf_counter() - t_tcp_start) * 1000.0, 2)
+    # Prefer IPv4 first to avoid IPv6 unreachable timeouts on IPv4-only networks, falling back to IPv6
+    candidates.sort(key=lambda item: 0 if item[0] == socket.AF_INET else 1)
 
-        if not use_tls:
-            return tcp_ms, None, None
-
-        ctx = ssl.create_default_context()
-        t_tls_start = time.perf_counter()
-        with ctx.wrap_socket(raw_sock, server_hostname=hostname) as tls_sock:
-            tls_ms = round((time.perf_counter() - t_tls_start) * 1000.0, 2)
-            der_cert = tls_sock.getpeercert(binary_form=True)
-            cert_dict = tls_sock.getpeercert()
-            cipher = tls_sock.cipher()
-            tls_version = tls_sock.version()
-            return tcp_ms, tls_ms, {
-                "valid": True,
-                "tls_version": tls_version,
-                "cipher_suite": cipher[0] if cipher else None,
-                "peercert": cert_dict,
-                "der_bytes": der_cert,
-            }
-    except ssl.SSLCertVerificationError as ssl_err:
-        return 0.0, None, {
-            "valid": False,
-            "error": str(ssl_err),
-            "tls_version": None,
-            "cipher_suite": None,
-            "peercert": None,
-            "der_bytes": None,
-        }
-    except Exception:
-        return 0.0, None, None
-    finally:
+    for selected_family, selected_ip in candidates:
+        t_tcp_start = time.perf_counter()
+        raw_sock = socket.socket(selected_family, socket.SOCK_STREAM)
+        raw_sock.settimeout(timeout_sec)
         try:
-            raw_sock.close()
+            raw_sock.connect((selected_ip, port))
+            tcp_ms = round((time.perf_counter() - t_tcp_start) * 1000.0, 2)
+
+            if not use_tls:
+                return tcp_ms, None, None
+
+            try:
+                ctx = ssl.create_default_context(cafile=certifi.where())
+            except Exception:
+                ctx = ssl.create_default_context()
+
+            t_tls_start = time.perf_counter()
+            with ctx.wrap_socket(raw_sock, server_hostname=hostname) as tls_sock:
+                tls_ms = round((time.perf_counter() - t_tls_start) * 1000.0, 2)
+                der_cert = tls_sock.getpeercert(binary_form=True)
+                cert_dict = tls_sock.getpeercert()
+                cipher = tls_sock.cipher()
+                tls_version = tls_sock.version()
+                return tcp_ms, tls_ms, {
+                    "valid": True,
+                    "tls_version": tls_version,
+                    "cipher_suite": cipher[0] if cipher else None,
+                    "peercert": cert_dict,
+                    "der_bytes": der_cert,
+                }
+        except ssl.SSLCertVerificationError as ssl_err:
+            return tcp_ms if "tcp_ms" in locals() else 0.0, None, {
+                "valid": False,
+                "error": str(ssl_err),
+                "tls_version": None,
+                "cipher_suite": None,
+                "peercert": None,
+                "der_bytes": None,
+            }
         except Exception:
-            pass
+            continue
+        finally:
+            try:
+                raw_sock.close()
+            except Exception:
+                pass
+
+    return 0.0, None, None
 
 
 def fetch_url_safely(
@@ -278,6 +290,20 @@ def crawl_website(
             allow_loopback_for_test=allow_loopback_for_test,
         )
 
+        # Re-measure TCP/TLS if HTTP->HTTPS or cross-host redirect occurred
+        if final_target.scheme == "https" and (
+            tls_info is None
+            or final_target.hostname != initial_target.hostname
+            or final_target.port != initial_target.port
+        ):
+            tcp_ms, tls_ms, tls_info = measure_tcp_and_tls_timings(
+                final_target.hostname,
+                final_target.port,
+                True,
+                allow_loopback_for_test=allow_loopback_for_test,
+                timeout_sec=min(6.0, timeout_sec),
+            )
+
         entry_html = entry_bytes.decode("utf-8", errors="replace")
         entry_headers = {k.lower(): v for k, v in entry_resp.headers.items()}
         entry_cookies = extract_cookie_flags(entry_resp.headers)
@@ -295,6 +321,9 @@ def crawl_website(
         meta_tags: Dict[str, str] = {}
 
         base_host = final_target.hostname
+        entry_final_path = urlparse(final_target.normalized_url).path or "/"
+        if any(kw in entry_final_path.lower() for kw in IMPORTANT_ROUTE_KEYWORDS):
+            important_routes.add(entry_final_path)
 
         def parse_html_page(
             page_url: str,

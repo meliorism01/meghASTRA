@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.meghastra.ai.InferenceService;
 import io.meghastra.ai.ModelHealthService;
+import io.meghastra.domain.SimulationRecordEntity;
 import io.meghastra.domain.webintel.WebsiteAiAnalysisEntity;
 import io.meghastra.domain.webintel.WebsiteAuditEntity;
 import io.meghastra.domain.webintel.WebsiteAuditPageEntity;
@@ -14,6 +15,7 @@ import io.meghastra.domain.webintel.WebsiteQuestionnaireEntity;
 import io.meghastra.domain.webintel.WebsiteQuestionnaireResponseEntity;
 import io.meghastra.domain.webintel.WebsiteSecurityFindingEntity;
 import io.meghastra.domain.webintel.WebsiteTechnologyFindingEntity;
+import io.meghastra.repository.SimulationRecordRepository;
 import io.meghastra.repository.webintel.WebsiteAiAnalysisRepository;
 import io.meghastra.repository.webintel.WebsiteAuditPageRepository;
 import io.meghastra.repository.webintel.WebsiteAuditReportRepository;
@@ -24,6 +26,7 @@ import io.meghastra.repository.webintel.WebsiteQuestionnaireRepository;
 import io.meghastra.repository.webintel.WebsiteQuestionnaireResponseRepository;
 import io.meghastra.repository.webintel.WebsiteSecurityFindingRepository;
 import io.meghastra.repository.webintel.WebsiteTechnologyFindingRepository;
+import io.meghastra.service.CanonicalIrmService;
 import io.meghastra.service.DeterministicCloudEngineService;
 import java.net.InetAddress;
 import java.net.URI;
@@ -96,6 +99,8 @@ public class WebsiteIntelligenceService {
   private final InferenceService inferenceService;
   private final ModelHealthService modelHealthService;
   private final DeterministicCloudEngineService costEngine;
+  private final CanonicalIrmService canonicalIrmService;
+  private final SimulationRecordRepository simulationRepo;
   private final WebsiteReportPdfGenerator pdfGenerator;
   private final ObjectMapper objectMapper;
   private final Executor auditExecutor;
@@ -119,6 +124,8 @@ public class WebsiteIntelligenceService {
       InferenceService inferenceService,
       ModelHealthService modelHealthService,
       DeterministicCloudEngineService costEngine,
+      CanonicalIrmService canonicalIrmService,
+      SimulationRecordRepository simulationRepo,
       WebsiteReportPdfGenerator pdfGenerator,
       ObjectMapper objectMapper,
       @Qualifier("websiteAuditExecutor") Executor auditExecutor,
@@ -139,6 +146,8 @@ public class WebsiteIntelligenceService {
     this.inferenceService = inferenceService;
     this.modelHealthService = modelHealthService;
     this.costEngine = costEngine;
+    this.canonicalIrmService = canonicalIrmService;
+    this.simulationRepo = simulationRepo;
     this.pdfGenerator = pdfGenerator;
     this.objectMapper = objectMapper;
     this.auditExecutor = auditExecutor;
@@ -602,6 +611,25 @@ public class WebsiteIntelligenceService {
     Map<String, Object> deterministicCost = computeDeterministicCostIfSufficientEvidence(audit, answerLookup);
 
     Map<String, Object> findingsBundle = getAuditFindingsDto(audit);
+    Map<String, Object> workloadProfile = deriveCalculatorWorkloadProfile(audit, findingsBundle, answerLookup);
+    Map<String, Object> reverseIrm =
+        synthesizeReverseIrmArchitecture(audit, findingsBundle, answerLookup, deterministicCost, workloadProfile);
+
+    // Sync to authenticated project's Canonical IRM when projectId is attached and traffic is provided
+    if (audit.getOrganizationId() != null
+        && audit.getProjectId() != null
+        && !audit.getProjectId().isBlank()
+        && Boolean.TRUE.equals(workloadProfile.get("trafficKnown"))) {
+      try {
+        canonicalIrmService.updateWorkload(
+            audit.getProjectId(), audit.getOrganizationId(), workloadProfile, true, actorEmail);
+        canonicalIrmService.updateArchitecture(
+            audit.getProjectId(), audit.getOrganizationId(), reverseIrm, actorEmail);
+      } catch (Exception syncEx) {
+        log.debug("Optional project IRM sync skipped for {}: {}", audit.getProjectId(), syncEx.getMessage());
+      }
+    }
+
     var initialAiOpt = aiRepo.findFirstByAuditIdAndPhaseOrderByCreatedAtDesc(audit.getId(), "INITIAL_AUDIT");
     Map<String, Object> initialAiJson =
         initialAiOpt.map(a -> parseMap(a.getStructuredOutputJson())).orElse(Map.of());
@@ -676,7 +704,8 @@ public class WebsiteIntelligenceService {
             finalAi.structuredJson(),
             finalAi.validationStatus(),
             finalAi.errorMessage(),
-            deterministicCost);
+            deterministicCost,
+            reverseIrm);
 
     WebsiteAuditReportEntity report =
         reportRepo.findByAuditId(audit.getId()).orElseGet(WebsiteAuditReportEntity::new);
@@ -688,9 +717,16 @@ public class WebsiteIntelligenceService {
     report.setReportTitle("MEGHASTRA WEBSITE INTELLIGENCE REPORT — " + audit.getHostname());
     report.setReportStatus(finalAi.success() ? "COMPLETE" : "COMPLETE_AI_DEGRADED");
     report.setDeterministicCostJson(writeJson(deterministicCost));
+    report.setReverseIrmJson(writeJson(reverseIrm));
+    report.setWorkloadProfileJson(writeJson(workloadProfile));
     report.setSectionsJson(writeJson(twentySections));
     report.setGeneratedAt(Instant.now());
     reportRepo.save(report);
+
+    if (Boolean.TRUE.equals(deterministicCost.get("sufficientEvidence"))
+        && simulationRepo.findTop30ByAuditIdOrderByCreatedAtDesc(audit.getId()).isEmpty()) {
+      runAuditSimulationPreset(audit, Map.of("preset", "autoscaling"), actorEmail);
+    }
 
     audit.setStatus(finalAi.success() ? "REPORT_READY" : "FAILED_AI");
     audit.setCurrentStage("REPORT_READY");
@@ -899,7 +935,8 @@ public class WebsiteIntelligenceService {
       Map<String, Object> finalAi,
       String aiStatus,
       String aiError,
-      Map<String, Object> detCost) {
+      Map<String, Object> detCost,
+      Map<String, Object> reverseIrm) {
     Map<String, Object> ov = (Map<String, Object>) findings.getOrDefault("overview", Map.of());
     List<Map<String, Object>> techs = (List<Map<String, Object>>) findings.getOrDefault("technologies", List.of());
     Map<String, Object> host = (Map<String, Object>) findings.getOrDefault("hosting", Map.of());
@@ -1023,9 +1060,28 @@ public class WebsiteIntelligenceService {
               + detCost.get("recommendedDeploymentModel")
               + " at INR "
               + detCost.get("estimatedMonthlyCostINR")
-              + "/month.");
+              + "/month (3-Year TCO: INR "
+              + detCost.getOrDefault("threeYearTcoINR", "—")
+              + " | 5-Year TCO: INR "
+              + detCost.getOrDefault("fiveYearTcoINR", "—")
+              + ").");
     } else {
       compBullets.add("Deterministic Cost Engine Note: " + str(detCost.get("reason")));
+    }
+    if (reverseIrm != null && reverseIrm.get("resources") instanceof List<?> irmNodes) {
+      for (Object no : irmNodes) {
+        if (no instanceof Map<?, ?> nm && !"users".equals(nm.get("category"))) {
+          compBullets.add(
+              "IRM Component ["
+                  + nm.get("category")
+                  + "] "
+                  + nm.get("name")
+                  + " — Reason: "
+                  + (nm.get("reason") != null
+                      ? nm.get("reason")
+                      : "Proposed in reverse canonical topology."));
+        }
+      }
     }
     s.add(sec("17", "Recommended Infrastructure Components",
         "Recommended architecture tiers and deterministic TCO integration.",
@@ -1204,7 +1260,13 @@ public class WebsiteIntelligenceService {
 
     reportRepo
         .findByAuditId(audit.getId())
-        .ifPresent(r -> out.put("report", toReportDto(audit, r)));
+        .ifPresent(
+            r -> {
+              out.put("report", toReportDto(audit, r));
+              out.put("reverseIrm", parseMap(r.getReverseIrmJson()));
+              out.put("workloadProfile", parseMap(r.getWorkloadProfileJson()));
+            });
+    out.put("simulations", listAuditSimulations(audit));
 
     return out;
   }
@@ -1250,11 +1312,629 @@ public class WebsiteIntelligenceService {
     m.put("reportStatus", report.getReportStatus());
     m.put("modelSummary", modelSummary);
     m.put("deterministicCost", parseMap(report.getDeterministicCostJson()));
+    m.put("reverseIrm", parseMap(report.getReverseIrmJson()));
+    m.put("workloadProfile", parseMap(report.getWorkloadProfileJson()));
+    m.put("simulations", listAuditSimulations(audit));
     m.put("sections", parseMapList(report.getSectionsJson()));
     m.put("findings", getAuditFindingsDto(audit));
     m.put("normalizedEvidence", parseMapList(audit.getNormalizedEvidenceJson()));
     finalAi.ifPresent(a -> m.put("finalAiAnalysis", toAiDto(a)));
     return m;
+  }
+
+  // --- Reverse Canonical IRM Architecture, Workload Profile & Linked Simulations (Phase 5) ---
+
+  @SuppressWarnings("unchecked")
+  public Map<String, Object> deriveCalculatorWorkloadProfile(
+      WebsiteAuditEntity audit, Map<String, Object> findings, Map<String, Object> answers) {
+    Map<String, Object> ov = (Map<String, Object>) findings.getOrDefault("overview", Map.of());
+    Map<String, Object> perf = (Map<String, Object>) findings.getOrDefault("performance", Map.of());
+    List<Map<String, Object>> techs =
+        (List<Map<String, Object>>) findings.getOrDefault("technologies", List.of());
+
+    String host = audit.getHostname() != null ? audit.getHostname() : "assessed-website";
+    String hostLow = host.toLowerCase(Locale.ROOT);
+    String techLow =
+        techs.stream().map(t -> str(t.get("name")).toLowerCase(Locale.ROOT)).reduce("", (a, b) -> a + " " + b);
+
+    boolean isEdu = hostLow.endsWith(".edu") || hostLow.contains(".ac.");
+    boolean isEcom =
+        techLow.contains("shopify")
+            || techLow.contains("woocommerce")
+            || techLow.contains("stripe")
+            || techLow.contains("razorpay");
+
+    String templateId = isEdu ? "college-erp" : (isEcom ? "ecommerce" : "saas-app");
+    String appType = isEdu ? "Enterprise Portal" : (isEcom ? "Microservices Platform" : "Web Application");
+    String appCategory = isEdu ? "Education" : (isEcom ? "Retail E-Commerce" : "General");
+
+    int dau = toInt(answers.get("expected_daily_users"), -1);
+    int concurrent = toInt(answers.get("concurrent_users"), -1);
+    int peakRps = toInt(answers.get("peak_rps"), -1);
+    boolean trafficKnown = dau > 0 || concurrent > 0 || peakRps > 0;
+
+    int resolvedUsers = trafficKnown ? (dau > 0 ? dau : Math.max(100, concurrent * 6)) : 0;
+    int resolvedConcurrent =
+        trafficKnown ? (concurrent > 0 ? concurrent : Math.max(20, resolvedUsers / 8)) : 0;
+    int resolvedPeakRps =
+        trafficKnown
+            ? (peakRps > 0 ? peakRps : Math.max(15, resolvedConcurrent / 3))
+            : 0;
+
+    int storageGb = Math.max(50, toInt(answers.get("database_size_gb"), 250));
+    int transferGb = trafficKnown ? Math.max(100, resolvedUsers / 5) : 100;
+    long budgetInr = Math.max(5000L, (long) toInt(answers.get("monthly_budget_inr"), 45000));
+
+    String aiMode = str(answers.get("uses_ai_inference")).toLowerCase(Locale.ROOT);
+    boolean osControl = aiMode.contains("self-hosted") || aiMode.contains("gpu") || techLow.contains("asp.net");
+    String residencyRaw = str(answers.get("data_residency"));
+    boolean strictResidency =
+        residencyRaw.toLowerCase(Locale.ROOT).contains("yes") || hostLow.endsWith(".in");
+    String region =
+        residencyRaw.toLowerCase(Locale.ROOT).contains("eu")
+            ? "eu-central-1 (Frankfurt)"
+            : (strictResidency ? "ap-south-1 (Mumbai)" : "us-east-1 (N. Virginia)");
+
+    String slaRaw = str(answers.get("availability_sla"));
+    double slaPct =
+        slaRaw.contains("99.99")
+            ? 99.99
+            : (slaRaw.contains("99.95") ? 99.95 : (slaRaw.contains("99.5") ? 99.5 : 99.9));
+
+    int observedTtfb = Math.max(80, (int) Math.round(toDouble(perf.get("ttfbMs"), 150.0)));
+    int maxLatencyMs = Math.min(300, Math.max(110, observedTtfb + 60));
+
+    // Build deterministic 24-hour curve scaled to resolvedPeakRps (or baseline 100 RPS shape if unknown)
+    int curvePeak = trafficKnown ? resolvedPeakRps : 120;
+    String patternLow = str(answers.get("traffic_pattern")).toLowerCase(Locale.ROOT);
+    boolean sharpSpikes =
+        patternLow.contains("sharp")
+            || patternLow.contains("burst")
+            || str(answers.get("edu_exam_concurrency")).toLowerCase(Locale.ROOT).contains("yes");
+    double[] weights =
+        sharpSpikes
+            ? new double[] {
+              0.08, 0.06, 0.05, 0.05, 0.06, 0.12, 0.28, 0.58, 0.92, 1.00, 0.96, 0.88,
+              0.78, 0.84, 0.90, 0.82, 0.68, 0.55, 0.44, 0.36, 0.28, 0.22, 0.15, 0.10
+            }
+            : new double[] {
+              0.18, 0.14, 0.12, 0.12, 0.15, 0.22, 0.38, 0.62, 0.82, 0.95, 1.00, 0.98,
+              0.92, 0.94, 0.96, 0.92, 0.84, 0.72, 0.60, 0.50, 0.42, 0.34, 0.26, 0.20
+            };
+    List<Integer> hourlyCurve = new ArrayList<>();
+    for (double w : weights) {
+      hourlyCurve.add(Math.max(1, (int) Math.round(curvePeak * w)));
+    }
+
+    Map<String, Object> wl = new LinkedHashMap<>();
+    wl.put("auditId", audit.getId());
+    wl.put("trafficKnown", trafficKnown);
+    wl.put("appName", str(ov.getOrDefault("title", "")).isBlank() ? host : host + " (" + ov.get("title") + ")");
+    wl.put("templateId", templateId);
+    wl.put("appType", appType);
+    wl.put("appCategory", appCategory);
+    wl.put("description", "Derived from passive Website Intelligence audit of " + audit.getTargetUrl());
+    wl.put("expectedUsers", resolvedUsers);
+    wl.put("concurrentUsers", resolvedConcurrent);
+    wl.put("peakRps", resolvedPeakRps);
+    wl.put("storageGB", storageGb);
+    wl.put("monthlyDataTransferGB", transferGb);
+    wl.put("osControlRequired", osControl);
+    wl.put("strictDataResidency", strictResidency);
+    wl.put("dataResidencyRegion", region);
+    wl.put("monthlyBudgetINR", budgetInr);
+    wl.put("availabilityTargetPct", slaPct);
+    wl.put("maxLatencyMs", maxLatencyMs);
+    wl.put("hourlyTrafficRps", hourlyCurve);
+    return wl;
+  }
+
+  @SuppressWarnings("unchecked")
+  public Map<String, Object> synthesizeReverseIrmArchitecture(
+      WebsiteAuditEntity audit,
+      Map<String, Object> findings,
+      Map<String, Object> answers,
+      Map<String, Object> detCost,
+      Map<String, Object> workloadProfile) {
+    Map<String, Object> host = (Map<String, Object>) findings.getOrDefault("hosting", Map.of());
+    Map<String, Object> sec = (Map<String, Object>) findings.getOrDefault("security", Map.of());
+    Map<String, Object> perf = (Map<String, Object>) findings.getOrDefault("performance", Map.of());
+    List<Map<String, Object>> techs =
+        (List<Map<String, Object>>) findings.getOrDefault("technologies", List.of());
+
+    boolean sufficientCost = Boolean.TRUE.equals(detCost.get("sufficientEvidence"));
+    boolean osControl = Boolean.TRUE.equals(workloadProfile.get("osControlRequired"));
+    boolean strictResidency = Boolean.TRUE.equals(workloadProfile.get("strictDataResidency"));
+    String appCategory = str(workloadProfile.getOrDefault("appCategory", "General"));
+    double slaPct = toDouble(workloadProfile.get("availabilityTargetPct"), 99.95);
+
+    String serviceModel =
+        sufficientCost
+            ? str(detCost.get("recommendedServiceModel"))
+            : (osControl ? "IaaS" : "PaaS");
+    String deploymentModel =
+        sufficientCost
+            ? str(detCost.get("recommendedDeploymentModel"))
+            : (strictResidency
+                ? ("Education".equalsIgnoreCase(appCategory) ? "Community Cloud" : "Hybrid Cloud")
+                : "Public Cloud");
+
+    String region = str(workloadProfile.getOrDefault("dataResidencyRegion", "ap-south-1 (Mumbai)"));
+    boolean multiAz = slaPct >= 99.95;
+    boolean cdnObserved = Boolean.TRUE.equals(host.get("cdnDetected"));
+    String cdnProvider = str(host.getOrDefault("cdnProvider", ""));
+    boolean cdnEnabled = true;
+    List<Object> missingHeaders =
+        sec.get("missingHeaders") instanceof List<?> mh ? (List<Object>) mh : List.of();
+    boolean wafEnabled = true;
+
+    String dbEngine = str(answers.getOrDefault("database_engine", "PostgreSQL"));
+    boolean hasDatabase = !dbEngine.toLowerCase(Locale.ROOT).contains("none");
+    int peakRps = Math.max(40, toInt(workloadProfile.get("peakRps"), 180));
+    int storageGb = Math.max(50, toInt(workloadProfile.get("storageGB"), 250));
+    int transferGb = Math.max(100, toInt(workloadProfile.get("monthlyDataTransferGB"), 200));
+
+    List<Object> cookies = sec.get("cookies") instanceof List<?> ck ? (List<Object>) ck : List.of();
+    boolean cacheEnabled = !cookies.isEmpty() || peakRps >= 80 || hasDatabase;
+    boolean automatedBackups = hasDatabase;
+    boolean monitoringEnabled = true;
+    boolean predictivePrewarm =
+        str(answers.get("edu_exam_concurrency")).toLowerCase(Locale.ROOT).contains("yes")
+            || str(answers.get("ecom_peak_multiplier")).toLowerCase(Locale.ROOT).contains("5x")
+            || str(answers.get("ecom_peak_multiplier")).toLowerCase(Locale.ROOT).contains("10x");
+
+    String instanceTier = peakRps <= 160 ? "small" : (peakRps <= 600 ? "medium" : "large");
+    int computeReplicas = Math.max(multiAz ? 2 : 1, (int) Math.ceil(peakRps / 196.0));
+    long computeMonthly =
+        "IaaS".equals(serviceModel)
+            ? computeReplicas * ("small".equals(instanceTier) ? 4L : ("large".equals(instanceTier) ? 16L : 8L)) * 720L
+            : Math.max(1, (int) Math.ceil(peakRps / 140.0)) * 6L * 720L;
+
+    String detectedStackLabel =
+        techs.isEmpty()
+            ? "Web Application Runtime"
+            : techs.stream().limit(2).map(t -> str(t.get("name"))).reduce((a, b) -> a + " + " + b).orElse("App Runtime");
+
+    String sfx = audit.getId().substring(Math.max(0, audit.getId().length() - 6)).replaceAll("[^a-zA-Z0-9]", "");
+    String projId = audit.getProjectId() != null ? audit.getProjectId() : "public-calc-irm";
+    String wsId = audit.getWorkspaceId() != null ? audit.getWorkspaceId() : "public-workspace";
+
+    List<Map<String, Object>> resources = new ArrayList<>();
+    List<Map<String, Object>> relationships = new ArrayList<>();
+
+    String idUsers = "irm-users-" + sfx;
+    String idDns = "irm-dns-" + sfx;
+    String idCdn = "irm-cdn-" + sfx;
+    String idWaf = "irm-waf-" + sfx;
+    String idLb = "irm-lb-" + sfx;
+    String idApp = "irm-app-" + sfx;
+    String idCache = "irm-cache-" + sfx;
+    String idDb = "irm-db-" + sfx;
+    String idObj = "irm-obj-" + sfx;
+    String idBkp = "irm-bkp-" + sfx;
+    String idMon = "irm-mon-" + sfx;
+
+    resources.add(irmNode(idUsers, "End-User & Browser Traffic", "users", serviceModel, region, projId, wsId, null, 1, null, null, null, peakRps, 0L, 40, 220, List.of(idDns, idCdn),
+        "Models external HTTPS client requests entering " + audit.getHostname() + "."));
+
+    resources.add(irmNode(idDns, "Authoritative DNS & Health Routing", "dns", serviceModel, region, projId, wsId, null, 1, null, null, null, 10000, 450L, 230, 110, List.of(idWaf),
+        "Observed DNS resolution (" + host.getOrDefault("resolvedIps", List.of()) + "); adds health-checked DNS failover."));
+
+    resources.add(irmNode(idCdn, cdnObserved ? cdnProvider + " Edge CDN" : "Global Edge CDN Distribution", "cdn", serviceModel, region, projId, wsId, null, 1, null, null, null, 5000, Math.round(transferGb * 2.5), 230, 310, List.of(idWaf),
+        cdnObserved
+            ? "Preserves observed " + cdnProvider + " edge proxy and enforces static JS/CSS/image cache headers."
+            : "Offloads static HTML/JS/image transfer (" + perf.getOrDefault("htmlTransferBytes", 0) + " B entry HTML) to edge PoPs."));
+
+    resources.add(irmNode(idWaf, "L7 WAF & Security Header Gateway", "security", serviceModel, region, projId, wsId, null, 1, null, null, null, 5000, 1200L, 430, 220, List.of(idLb),
+        missingHeaders.isEmpty()
+            ? "Enforces TLS 1.3 inspection and L7 rate-limiting in front of origin ingress."
+            : "Remediates observed passive header gaps (" + missingHeaders + ") and protects public routes."));
+
+    resources.add(irmNode(idLb, "Multi-AZ L7 Load Balancer", "load-balancer", serviceModel, region, projId, wsId, null, multiAz ? 2 : 1, 2, 4, null, 3000, 1800L, 630, 220, List.of(idApp),
+        "Distributes HTTPS traffic across " + computeReplicas + " stateless application replica(s) with 15s health probes."));
+
+    List<String> appDeps = new ArrayList<>();
+    if (cacheEnabled) appDeps.add(idCache);
+    if (hasDatabase) appDeps.add(idDb);
+    appDeps.add(idObj);
+    appDeps.add(idMon);
+
+    resources.add(irmNode(idApp, ("IaaS".equals(serviceModel) ? "Autoscaled VM Cluster — " : "Managed PaaS Runtime — ") + detectedStackLabel,
+        "IaaS".equals(serviceModel) ? "compute" : "app-server", serviceModel, region, projId, wsId, instanceTier, computeReplicas,
+        "large".equals(instanceTier) ? 8 : 4, "large".equals(instanceTier) ? 16 : 8, 40, computeReplicas * 280, computeMonthly, 850, 220, appDeps,
+        "Sized for observed stack (" + detectedStackLabel + ") with 70% target utilization autoscaling and 1-hour cold-boot guard."));
+
+    if (cacheEnabled) {
+      resources.add(irmNode(idCache, "Managed Redis Session & Query Cache", "cache", serviceModel, region, projId, wsId, "small", multiAz ? 2 : 1, 2, 8, 20, 4000, 2160L, 1080, 100, List.of(),
+          !cookies.isEmpty()
+              ? "Externalizes observed session cookie state (" + cookies.size() + " cookie(s)) so app nodes remain stateless during scale-out."
+              : "Offloads ~72% of repetitive read queries to keep TTFB below " + workloadProfile.get("maxLatencyMs") + " ms."));
+    }
+
+    if (hasDatabase) {
+      long dbMonthly = multiAz ? 8640L : 4320L;
+      resources.add(irmNode(idDb, dbEngine + (multiAz ? " Multi-AZ Primary + Standby" : " Managed Relational Instance"), "database", serviceModel, region, projId, wsId, "medium", multiAz ? 2 : 1, 4, 16, Math.max(40, storageGb / 2), 1400, dbMonthly, 1080, 240, List.of(idBkp, idMon),
+          "Selected from operator questionnaire (" + dbEngine + ", " + storageGb + " GB) aligned to " + slaPct + "% availability SLA."));
+    }
+
+    resources.add(irmNode(idObj, "Encrypted Object Storage Vault", "storage", serviceModel, region, projId, wsId, null, 1, null, null, storageGb, null, storageGb * 2L, 1080, 380, List.of(),
+        "Stores static media, user uploads, and immutable artifacts (" + storageGb + " GB @ ₹2/GB/mo)."));
+
+    if (automatedBackups) {
+      resources.add(irmNode(idBkp, "Automated PITR Backup Vault", "backup", serviceModel, region, projId, wsId, null, 1, null, null, storageGb, null, 950L, 1300, 240, List.of(),
+          "Continuous WAL point-in-time recovery and daily snapshots for " + dbEngine + "."));
+    }
+
+    resources.add(irmNode(idMon, "OpenTelemetry & SLO Alert Collector", "monitoring", serviceModel, region, projId, wsId, "small", 1, 2, 4, 50, null, 850L, 850, 410, List.of(),
+        "Tracks measured TTFB baseline (" + perf.getOrDefault("ttfbMs", 0) + " ms), TLS expiry, and autoscaling SLA breach alerts."));
+
+    for (Map<String, Object> srcNode : resources) {
+      String srcId = str(srcNode.get("id"));
+      List<String> deps = (List<String>) srcNode.getOrDefault("dependencies", List.of());
+      for (String dstId : deps) {
+        relationships.add(
+            Map.of(
+                "id", "rel-" + srcId + "-" + dstId,
+                "source", srcId,
+                "target", dstId,
+                "protocol", dstId.contains("-db-") ? "TLS/DB-Pool" : (dstId.contains("-cache-") ? "RESP/6379" : "HTTPS/TLS1.3")));
+      }
+    }
+
+    Map<String, Object> autoscaling = new LinkedHashMap<>();
+    autoscaling.put("enabled", true);
+    autoscaling.put("minInstances", multiAz ? 2 : 1);
+    autoscaling.put("maxInstances", Math.max(6, computeReplicas * 3));
+    autoscaling.put("targetUtilizationPct", 70);
+    autoscaling.put("scaleUpDelayHours", 1);
+    autoscaling.put("cooldownMinutes", 15);
+    autoscaling.put("instanceTier", instanceTier);
+    autoscaling.put("predictivePrewarm", predictivePrewarm);
+
+    Map<String, Object> irm = new LinkedHashMap<>();
+    irm.put("auditId", audit.getId());
+    irm.put("version", "v1.0.0-reverse-irm");
+    irm.put("updatedAt", Instant.now().toString());
+    irm.put("serviceModel", serviceModel);
+    irm.put("deploymentModel", deploymentModel);
+    irm.put("primaryProvider", "aws");
+    irm.put("primaryRegion", region);
+    irm.put("multiAz", multiAz);
+    irm.put("cdnEnabled", cdnEnabled);
+    irm.put("wafEnabled", wafEnabled);
+    irm.put("cacheEnabled", cacheEnabled);
+    irm.put("automatedBackups", automatedBackups);
+    irm.put("monitoringEnabled", monitoringEnabled);
+    irm.put("autoscaling", autoscaling);
+    irm.put("resources", resources);
+    irm.put("relationships", relationships);
+    irm.put("openTofuHcl", renderReverseIrmHcl(audit, serviceModel, deploymentModel, region, multiAz, resources));
+    return irm;
+  }
+
+  private Map<String, Object> irmNode(
+      String id,
+      String name,
+      String category,
+      String serviceModel,
+      String region,
+      String projectId,
+      String workspaceId,
+      String tier,
+      int replicas,
+      Integer vcpu,
+      Integer memoryGb,
+      Integer storageGb,
+      Integer capacityRps,
+      long monthlyCostInr,
+      int x,
+      int y,
+      List<String> dependencies,
+      String reason) {
+    Map<String, Object> n = new LinkedHashMap<>();
+    n.put("id", id);
+    n.put("name", name);
+    n.put("resourceId", id);
+    n.put("category", category);
+    n.put("provider", "aws");
+    n.put("region", region);
+    n.put("projectId", projectId);
+    n.put("workspaceId", workspaceId);
+    n.put("environment", "simulation");
+    n.put("serviceModel", serviceModel);
+    if (tier != null) n.put("tier", tier);
+    n.put("replicas", replicas);
+    if (vcpu != null) n.put("vcpu", vcpu);
+    if (memoryGb != null) n.put("memoryGB", memoryGb);
+    if (storageGb != null) n.put("storageGB", storageGb);
+    if (capacityRps != null) n.put("capacityRps", capacityRps);
+    n.put("status", "simulated");
+    n.put("health", "simulated");
+    n.put("utilizationPct", 58);
+    n.put("monthlyCostINR", monthlyCostInr);
+    n.put("dependencies", dependencies);
+    n.put("position", Map.of("x", x, "y", y));
+    n.put("reason", reason);
+    n.put("config", Map.of("replicas", replicas, "reason", reason));
+    n.put("isSimulated", true);
+    return n;
+  }
+
+  private String renderReverseIrmHcl(
+      WebsiteAuditEntity audit,
+      String serviceModel,
+      String deploymentModel,
+      String region,
+      boolean multiAz,
+      List<Map<String, Object>> resources) {
+    StringBuilder sb = new StringBuilder();
+    sb.append("# MEGHASTRA Reverse Canonical IRM -> OpenTofu Blueprint\n");
+    sb.append("# Source Website Audit: ").append(audit.getTargetUrl()).append(" (").append(audit.getId()).append(")\n");
+    sb.append("# Service Model: ").append(serviceModel).append(" | Deployment: ").append(deploymentModel).append("\n\n");
+    sb.append("terraform {\n  required_version = \">= 1.6.0\"\n}\n\n");
+    sb.append("provider \"aws\" {\n  region = \"").append(region.split(" ")[0]).append("\"\n}\n\n");
+    for (Map<String, Object> r : resources) {
+      String cat = str(r.get("category"));
+      if ("users".equals(cat)) continue;
+      String tfId = str(r.get("id")).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "_");
+      sb.append("# Reason: ").append(r.getOrDefault("reason", "")).append("\n");
+      sb.append("resource \"meghastra_irm_").append(cat.replace('-', '_')).append("\" \"").append(tfId).append("\" {\n");
+      sb.append("  name               = \"").append(r.get("name")).append("\"\n");
+      sb.append("  service_model      = \"").append(serviceModel).append("\"\n");
+      sb.append("  replicas           = ").append(r.getOrDefault("replicas", 1)).append("\n");
+      sb.append("  multi_az           = ").append(multiAz).append("\n");
+      sb.append("  estimated_cost_inr = ").append(r.getOrDefault("monthlyCostINR", 0)).append("\n");
+      sb.append("}\n\n");
+    }
+    return sb.toString();
+  }
+
+  public Map<String, Object> getReverseArchitectureDto(WebsiteAuditEntity audit) {
+    WebsiteAuditReportEntity report =
+        reportRepo
+            .findByAuditId(audit.getId())
+            .orElseThrow(
+                () ->
+                    new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Reverse IRM architecture has not been generated yet. Complete the questionnaire first."));
+    Map<String, Object> irm = parseMap(report.getReverseIrmJson());
+    if (irm.isEmpty()) {
+      Map<String, Object> findings = getAuditFindingsDto(audit);
+      Map<String, Object> wl = parseMap(report.getWorkloadProfileJson());
+      Map<String, Object> cost = parseMap(report.getDeterministicCostJson());
+      irm = synthesizeReverseIrmArchitecture(audit, findings, Map.of(), cost, wl);
+      report.setReverseIrmJson(writeJson(irm));
+      reportRepo.save(report);
+    }
+    return irm;
+  }
+
+  @SuppressWarnings("unchecked")
+  @Transactional
+  public Map<String, Object> updateReverseArchitecture(
+      WebsiteAuditEntity audit, Map<String, Object> patch, String actorEmail) {
+    WebsiteAuditReportEntity report =
+        reportRepo
+            .findByAuditId(audit.getId())
+            .orElseThrow(
+                () ->
+                    new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Reverse IRM architecture not found. Complete the questionnaire first."));
+
+    Map<String, Object> irm = new LinkedHashMap<>(getReverseArchitectureDto(audit));
+    if (patch.get("serviceModel") != null) irm.put("serviceModel", str(patch.get("serviceModel")));
+    if (patch.get("deploymentModel") != null) irm.put("deploymentModel", str(patch.get("deploymentModel")));
+    if (patch.get("primaryRegion") != null) irm.put("primaryRegion", str(patch.get("primaryRegion")));
+    if (patch.get("multiAz") != null) irm.put("multiAz", Boolean.TRUE.equals(patch.get("multiAz")));
+    if (patch.get("cdnEnabled") != null) irm.put("cdnEnabled", Boolean.TRUE.equals(patch.get("cdnEnabled")));
+    if (patch.get("wafEnabled") != null) irm.put("wafEnabled", Boolean.TRUE.equals(patch.get("wafEnabled")));
+    if (patch.get("cacheEnabled") != null) irm.put("cacheEnabled", Boolean.TRUE.equals(patch.get("cacheEnabled")));
+    if (patch.get("automatedBackups") != null) irm.put("automatedBackups", Boolean.TRUE.equals(patch.get("automatedBackups")));
+    if (patch.get("monitoringEnabled") != null) irm.put("monitoringEnabled", Boolean.TRUE.equals(patch.get("monitoringEnabled")));
+
+    if (patch.get("autoscaling") instanceof Map<?, ?> asPatch) {
+      Map<String, Object> existingAs =
+          irm.get("autoscaling") instanceof Map<?, ?> m
+              ? new LinkedHashMap<>((Map<String, Object>) m)
+              : new LinkedHashMap<>();
+      existingAs.putAll((Map<String, Object>) asPatch);
+      irm.put("autoscaling", existingAs);
+    }
+
+    List<Map<String, Object>> resources =
+        patch.get("resources") instanceof List<?> rawList
+            ? new ArrayList<>((List<Map<String, Object>>) rawList)
+            : new ArrayList<>((List<Map<String, Object>>) irm.getOrDefault("resources", List.of()));
+
+    // Filter toggled optional categories unless custom resources array was explicitly supplied
+    if (patch.get("resources") == null) {
+      boolean keepCdn = Boolean.TRUE.equals(irm.get("cdnEnabled"));
+      boolean keepWaf = Boolean.TRUE.equals(irm.get("wafEnabled"));
+      boolean keepCache = Boolean.TRUE.equals(irm.get("cacheEnabled"));
+      boolean keepBkp = Boolean.TRUE.equals(irm.get("automatedBackups"));
+      boolean keepMon = Boolean.TRUE.equals(irm.get("monitoringEnabled"));
+      resources.removeIf(
+          r -> {
+            String c = str(r.get("category"));
+            if ("cdn".equals(c) && !keepCdn) return true;
+            if ("security".equals(c) && !keepWaf) return true;
+            if ("cache".equals(c) && !keepCache) return true;
+            if ("backup".equals(c) && !keepBkp) return true;
+            if ("monitoring".equals(c) && !keepMon) return true;
+            return false;
+          });
+    }
+
+    List<Map<String, Object>> relationships = new ArrayList<>();
+    Set<String> validIds =
+        resources.stream().map(r -> str(r.get("id"))).collect(java.util.stream.Collectors.toSet());
+    for (Map<String, Object> srcNode : resources) {
+      String srcId = str(srcNode.get("id"));
+      if (srcNode.get("dependencies") instanceof List<?> deps) {
+        for (Object d : deps) {
+          String dstId = str(d);
+          if (validIds.contains(dstId)) {
+            relationships.add(
+                Map.of("id", "rel-" + srcId + "-" + dstId, "source", srcId, "target", dstId, "protocol", "HTTPS/TLS"));
+          }
+        }
+      }
+    }
+
+    irm.put("resources", resources);
+    irm.put("relationships", relationships);
+    irm.put("updatedAt", Instant.now().toString());
+    irm.put(
+        "openTofuHcl",
+        renderReverseIrmHcl(
+            audit,
+            str(irm.get("serviceModel")),
+            str(irm.get("deploymentModel")),
+            str(irm.get("primaryRegion")),
+            Boolean.TRUE.equals(irm.get("multiAz")),
+            resources));
+
+    report.setReverseIrmJson(writeJson(irm));
+    reportRepo.save(report);
+
+    if (audit.getOrganizationId() != null && audit.getProjectId() != null && !audit.getProjectId().isBlank()) {
+      try {
+        canonicalIrmService.updateArchitecture(
+            audit.getProjectId(), audit.getOrganizationId(), irm, actorEmail);
+      } catch (Exception ignored) {
+      }
+    }
+    return irm;
+  }
+
+  @SuppressWarnings("unchecked")
+  public Map<String, Object> runAuditSimulationPreset(
+      WebsiteAuditEntity audit, Map<String, Object> req, String actorEmail) {
+    WebsiteAuditReportEntity report = reportRepo.findByAuditId(audit.getId()).orElse(null);
+    Map<String, Object> wl =
+        report != null ? parseMap(report.getWorkloadProfileJson()) : new LinkedHashMap<>();
+    Map<String, Object> irm =
+        report != null ? parseMap(report.getReverseIrmJson()) : new LinkedHashMap<>();
+    Map<String, Object> autoscaling =
+        irm.get("autoscaling") instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of();
+
+    String preset = str(req.getOrDefault("preset", "normal")).trim().toLowerCase(Locale.ROOT);
+    int baseRps = Math.max(25, toInt(req.getOrDefault("peakRps", wl.get("peakRps")), 180));
+    int baseUsers = Math.max(100, toInt(req.getOrDefault("expectedUsers", wl.get("expectedUsers")), 2500));
+    int baseConcurrent = Math.max(25, toInt(req.getOrDefault("concurrentUsers", wl.get("concurrentUsers")), 350));
+    int storageGb = Math.max(50, toInt(req.getOrDefault("storageGB", wl.get("storageGB")), 250));
+    boolean multiAz = irm.get("multiAz") == null || Boolean.TRUE.equals(irm.get("multiAz"));
+    boolean cacheEnabled = irm.get("cacheEnabled") == null || Boolean.TRUE.equals(irm.get("cacheEnabled"));
+    String instanceTier = str(autoscaling.getOrDefault("instanceTier", "medium"));
+    int maxInstances = Math.max(6, toInt(autoscaling.get("maxInstances"), 12));
+    boolean prewarm =
+        req.get("predictivePrewarm") != null
+            ? Boolean.TRUE.equals(req.get("predictivePrewarm"))
+            : Boolean.TRUE.equals(autoscaling.get("predictivePrewarm"));
+
+    List<Integer> baseCurve =
+        wl.get("hourlyTrafficRps") instanceof List<?> raw && raw.size() == 24
+            ? raw.stream().map(v -> Math.max(1, toInt(v, 30))).toList()
+            : List.of(20, 15, 12, 12, 16, 30, 65, 110, 155, 180, 175, 165, 150, 160, 170, 155, 130, 105, 85, 70, 55, 45, 32, 24);
+
+    Map<String, Object> simParams = new LinkedHashMap<>();
+    simParams.put("expectedUsers", baseUsers);
+    simParams.put("concurrentUsers", baseConcurrent);
+    simParams.put("peakRps", baseRps);
+    simParams.put("storageGB", storageGb);
+    simParams.put("multiAz", multiAz);
+    simParams.put("cacheEnabled", cacheEnabled);
+    simParams.put("instanceTier", instanceTier);
+    simParams.put("minInstances", multiAz ? 2 : 1);
+    simParams.put("maxInstances", maxInstances);
+    simParams.put("targetUtilizationPct", 70);
+    simParams.put("scaleUpDelayHours", 1);
+    simParams.put("predictivePrewarm", prewarm);
+    simParams.put("hourlyTrafficRps", baseCurve);
+
+    String engineType;
+    switch (preset) {
+      case "traffic-5x", "5x" -> {
+        engineType = "performance";
+        simParams.put("peakRps", baseRps * 5);
+        simParams.put("replicas", Math.min(maxInstances, Math.max(2, (int) Math.ceil((baseRps * 5) / 196.0))));
+      }
+      case "traffic-10x", "10x" -> {
+        engineType = "performance";
+        simParams.put("peakRps", baseRps * 10);
+        simParams.put("replicas", Math.min(maxInstances, Math.max(2, (int) Math.ceil((baseRps * 10) / 196.0))));
+      }
+      case "traffic-20x", "20x" -> {
+        engineType = "performance";
+        simParams.put("peakRps", baseRps * 20);
+        simParams.put("replicas", maxInstances);
+      }
+      case "exam-day-spike", "exam-spike" -> {
+        engineType = "autoscaling";
+        List<Integer> examCurve = new ArrayList<>();
+        for (int h = 0; h < 24; h++) {
+          int mult = (h >= 8 && h <= 11) ? 8 : (h == 7 || h == 12 ? 3 : 1);
+          examCurve.add(Math.max(5, baseCurve.get(h) * mult));
+        }
+        simParams.put("hourlyTrafficRps", examCurve);
+        simParams.put("maxInstances", Math.max(maxInstances, 24));
+      }
+      case "database-failure", "db-failure" -> {
+        engineType = "failure";
+        simParams.put("faultType", "db-overload");
+        simParams.put("replicas", Math.max(2, (int) Math.ceil(baseRps / 196.0)));
+      }
+      case "az-failure" -> {
+        engineType = "failure";
+        simParams.put("faultType", "az-outage");
+        simParams.put("replicas", Math.max(2, (int) Math.ceil(baseRps / 196.0)));
+      }
+      case "storage-growth" -> {
+        engineType = "capacity";
+        simParams.put("horizonMonths", 24);
+        simParams.put("monthlyGrowthPct", toDouble(req.get("monthlyGrowthPct"), 10.0));
+        simParams.put("monthlyBudgetINR", toInt(wl.get("monthlyBudgetINR"), 45000));
+      }
+      case "autoscaling" -> engineType = "autoscaling";
+      default -> {
+        engineType = "workload";
+        simParams.put("burstMultiplier", 1.0);
+      }
+    }
+
+    Map<String, Object> out =
+        new LinkedHashMap<>(
+            costEngine.runAuditLinkedSimulation(
+                audit.getId(),
+                engineType,
+                simParams,
+                audit.getOrganizationId(),
+                audit.getProjectId(),
+                actorEmail));
+    out.put("preset", preset);
+    return out;
+  }
+
+  public List<Map<String, Object>> listAuditSimulations(WebsiteAuditEntity audit) {
+    return simulationRepo.findTop30ByAuditIdOrderByCreatedAtDesc(audit.getId()).stream()
+        .map(
+            s -> {
+              Map<String, Object> m = new LinkedHashMap<>();
+              m.put("simulationId", s.getId());
+              m.put("auditId", s.getAuditId());
+              m.put("simulationType", s.getSimulationType());
+              m.put("provenance", "SIMULATED_THEORETICAL_ESTIMATE");
+              m.put("inputs", parseMap(s.getInputsJson()));
+              m.put("assumptions", parseMap(s.getAssumptionsJson()));
+              m.put("results", parseMap(s.getResultsJson()));
+              m.put("slaBreachCount", s.getSlaBreachCount());
+              m.put("estimatedMonthlyINR", s.getEstimatedMonthlyInr());
+              m.put("executedAt", s.getCreatedAt().toString());
+              return m;
+            })
+        .toList();
   }
 
   private Map<String, Object> toAiDto(WebsiteAiAnalysisEntity a) {

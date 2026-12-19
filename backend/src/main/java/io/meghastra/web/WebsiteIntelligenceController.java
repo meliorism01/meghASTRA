@@ -22,6 +22,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
@@ -176,6 +177,46 @@ public class WebsiteIntelligenceController {
     return intelligenceService.getReportDto(audit);
   }
 
+  @GetMapping("/api/v1/website-intelligence/audits/{id}/architecture")
+  public Map<String, Object> getOrgReverseArchitecture(
+      @AuthenticationPrincipal AuthenticatedPrincipal principal, @PathVariable String id) {
+    WebsiteAuditEntity audit = requireOrgAudit(principal, id);
+    return intelligenceService.getReverseArchitectureDto(audit);
+  }
+
+  @PutMapping("/api/v1/website-intelligence/audits/{id}/architecture")
+  public Map<String, Object> updateOrgReverseArchitecture(
+      @AuthenticationPrincipal AuthenticatedPrincipal principal,
+      @PathVariable String id,
+      @RequestBody Map<String, Object> body) {
+    WebsiteAuditEntity audit = requireOrgAudit(principal, id);
+    if (principal.role() == PlatformRole.VIEWER) {
+      throw new ResponseStatusException(
+          HttpStatus.FORBIDDEN, "VIEWER role cannot modify reverse IRM architecture.");
+    }
+    return intelligenceService.updateReverseArchitecture(audit, body, principal.email());
+  }
+
+  @PostMapping("/api/v1/website-intelligence/audits/{id}/simulations")
+  public Map<String, Object> runOrgAuditSimulation(
+      @AuthenticationPrincipal AuthenticatedPrincipal principal,
+      @PathVariable String id,
+      @RequestBody Map<String, Object> body) {
+    WebsiteAuditEntity audit = requireOrgAudit(principal, id);
+    if (principal.role() == PlatformRole.VIEWER) {
+      throw new ResponseStatusException(
+          HttpStatus.FORBIDDEN, "VIEWER role cannot execute simulations.");
+    }
+    return intelligenceService.runAuditSimulationPreset(audit, body, principal.email());
+  }
+
+  @GetMapping("/api/v1/website-intelligence/audits/{id}/simulations")
+  public List<Map<String, Object>> listOrgAuditSimulations(
+      @AuthenticationPrincipal AuthenticatedPrincipal principal, @PathVariable String id) {
+    WebsiteAuditEntity audit = requireOrgAudit(principal, id);
+    return intelligenceService.listAuditSimulations(audit);
+  }
+
   @GetMapping("/api/v1/website-intelligence/audits/{id}/report/pdf")
   public ResponseEntity<byte[]> downloadOrgReportPdf(
       @AuthenticationPrincipal AuthenticatedPrincipal principal, @PathVariable String id) {
@@ -220,6 +261,82 @@ public class WebsiteIntelligenceController {
       @RequestHeader(value = "X-Anonymous-Owner-Key", required = false) String ownerKey) {
     WebsiteAuditEntity audit = requireOwnedPublicAudit(id, ownerKey);
     return intelligenceService.getFullAuditDetails(audit);
+  }
+
+  @GetMapping("/api/v1/public/website-intelligence/audits/{id}/status")
+  public Map<String, Object> getPublicAuditStatus(
+      @PathVariable String id,
+      @RequestHeader(value = "X-Anonymous-Owner-Key", required = false) String ownerKey) {
+    WebsiteAuditEntity audit = requireOwnedPublicAudit(id, ownerKey);
+    return intelligenceService.toStatusDto(audit);
+  }
+
+  @GetMapping("/api/v1/public/website-intelligence/audits/{id}/findings")
+  public Map<String, Object> getPublicAuditFindings(
+      @PathVariable String id,
+      @RequestHeader(value = "X-Anonymous-Owner-Key", required = false) String ownerKey) {
+    WebsiteAuditEntity audit = requireOwnedPublicAudit(id, ownerKey);
+    return intelligenceService.getAuditFindingsDto(audit);
+  }
+
+  @GetMapping("/api/v1/public/website-intelligence/audits/{id}/questionnaire")
+  public Map<String, Object> getPublicAuditQuestionnaire(
+      @PathVariable String id,
+      @RequestHeader(value = "X-Anonymous-Owner-Key", required = false) String ownerKey) {
+    WebsiteAuditEntity audit = requireOwnedPublicAudit(id, ownerKey);
+    return intelligenceService.getQuestionnaireDto(audit);
+  }
+
+  @PostMapping("/api/v1/public/website-intelligence/audits/{id}/analysis")
+  public Map<String, Object> retryPublicAiAnalysis(
+      @PathVariable String id,
+      @RequestHeader(value = "X-Anonymous-Owner-Key", required = false) String ownerKey) {
+    WebsiteAuditEntity audit = requireOwnedPublicAudit(id, ownerKey);
+    audit.setRetryCount(audit.getRetryCount() + 1);
+    auditRepo.save(audit);
+    return intelligenceService.runInitialAiAndGenerateQuestionnaire(audit.getId());
+  }
+
+  @GetMapping("/api/v1/public/website-intelligence/audits/{id}/report")
+  public Map<String, Object> getPublicAuditReport(
+      @PathVariable String id,
+      @RequestHeader(value = "X-Anonymous-Owner-Key", required = false) String ownerKey) {
+    WebsiteAuditEntity audit = requireOwnedPublicAudit(id, ownerKey);
+    return intelligenceService.getReportDto(audit);
+  }
+
+  @GetMapping("/api/v1/public/website-intelligence/audits/{id}/architecture")
+  public Map<String, Object> getPublicReverseArchitecture(
+      @PathVariable String id,
+      @RequestHeader(value = "X-Anonymous-Owner-Key", required = false) String ownerKey) {
+    WebsiteAuditEntity audit = requireOwnedPublicAudit(id, ownerKey);
+    return intelligenceService.getReverseArchitectureDto(audit);
+  }
+
+  @PutMapping("/api/v1/public/website-intelligence/audits/{id}/architecture")
+  public Map<String, Object> updatePublicReverseArchitecture(
+      @PathVariable String id,
+      @RequestHeader(value = "X-Anonymous-Owner-Key", required = false) String ownerKey,
+      @RequestBody Map<String, Object> body) {
+    WebsiteAuditEntity audit = requireOwnedPublicAudit(id, ownerKey);
+    return intelligenceService.updateReverseArchitecture(audit, body, "public-visitor");
+  }
+
+  @PostMapping("/api/v1/public/website-intelligence/audits/{id}/simulations")
+  public Map<String, Object> runPublicAuditSimulation(
+      @PathVariable String id,
+      @RequestHeader(value = "X-Anonymous-Owner-Key", required = false) String ownerKey,
+      @RequestBody Map<String, Object> body) {
+    WebsiteAuditEntity audit = requireOwnedPublicAudit(id, ownerKey);
+    return intelligenceService.runAuditSimulationPreset(audit, body, "public-visitor");
+  }
+
+  @GetMapping("/api/v1/public/website-intelligence/audits/{id}/simulations")
+  public List<Map<String, Object>> listPublicAuditSimulations(
+      @PathVariable String id,
+      @RequestHeader(value = "X-Anonymous-Owner-Key", required = false) String ownerKey) {
+    WebsiteAuditEntity audit = requireOwnedPublicAudit(id, ownerKey);
+    return intelligenceService.listAuditSimulations(audit);
   }
 
   @SuppressWarnings("unchecked")

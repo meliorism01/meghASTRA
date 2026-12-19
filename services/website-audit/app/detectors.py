@@ -113,6 +113,14 @@ def detect_technologies(bundle: CrawlBundle) -> List[Dict[str, Any]]:
         add_tech("WooCommerce", "E-Commerce", 0.96, "OBSERVED", "html_and_stylesheets", "Detected WooCommerce storefront assets")
     if "cdn.shopify.com" in html_low or "shopify.theme" in inline_joined or "x-shopid" in headers:
         add_tech("Shopify", "E-Commerce", 0.99, "OBSERVED", "headers_and_cdn_assets", "Detected cdn.shopify.com or X-ShopId header")
+    if "webflow" in html_low and ("data-wf-site" in html_low or "website-files.com" in scripts_joined):
+        add_tech("Webflow", "CMS", 0.97, "OBSERVED", "dom_attributes_and_cdn", "Detected data-wf-site or website-files.com assets")
+    if "wixstatic.com" in html_low or "x-wix-request-id" in headers:
+        add_tech("Wix", "CMS", 0.98, "OBSERVED", "headers_or_assets", "Detected wixstatic.com or X-Wix-Request-Id")
+    if "squarespace" in html_low and "static1.squarespace.com" in html_low:
+        add_tech("Squarespace", "CMS", 0.97, "OBSERVED", "cdn_assets", "Detected static1.squarespace.com assets")
+    if "mediawiki" in generator or "mw.config" in inline_joined or "/w/load.php" in html_low:
+        add_tech("MediaWiki", "CMS", 0.99, "OBSERVED", "generator_or_loader", "Detected MediaWiki generator or /w/load.php")
     if "drupal" in generator or "x-generator" in headers and "drupal" in headers.get("x-generator", "").lower() or "drupal.settings" in inline_joined:
         add_tech("Drupal", "CMS", 0.97, "OBSERVED", "headers_or_generator", "Detected Drupal generator or Drupal.settings")
     if "joomla" in generator:

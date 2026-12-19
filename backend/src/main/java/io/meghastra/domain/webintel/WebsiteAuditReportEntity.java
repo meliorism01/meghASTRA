@@ -28,6 +28,12 @@ public class WebsiteAuditReportEntity {
   @Column(name = "deterministic_cost_json", columnDefinition = "TEXT")
   private String deterministicCostJson;
 
+  @Column(name = "reverse_irm_json", columnDefinition = "TEXT")
+  private String reverseIrmJson;
+
+  @Column(name = "workload_profile_json", columnDefinition = "TEXT")
+  private String workloadProfileJson;
+
   @Column(name = "sections_json", nullable = false, columnDefinition = "TEXT")
   private String sectionsJson;
 
@@ -48,6 +54,10 @@ public class WebsiteAuditReportEntity {
   public void setReportStatus(String reportStatus) { this.reportStatus = reportStatus; }
   public String getDeterministicCostJson() { return deterministicCostJson; }
   public void setDeterministicCostJson(String deterministicCostJson) { this.deterministicCostJson = deterministicCostJson; }
+  public String getReverseIrmJson() { return reverseIrmJson; }
+  public void setReverseIrmJson(String reverseIrmJson) { this.reverseIrmJson = reverseIrmJson; }
+  public String getWorkloadProfileJson() { return workloadProfileJson; }
+  public void setWorkloadProfileJson(String workloadProfileJson) { this.workloadProfileJson = workloadProfileJson; }
   public String getSectionsJson() { return sectionsJson; }
   public void setSectionsJson(String sectionsJson) { this.sectionsJson = sectionsJson; }
   public Instant getGeneratedAt() { return generatedAt; }

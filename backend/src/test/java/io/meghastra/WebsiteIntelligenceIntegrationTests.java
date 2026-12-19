@@ -3,6 +3,7 @@ package io.meghastra;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -239,6 +240,69 @@ class WebsiteIntelligenceIntegrationTests {
     Map<String, Object> detCost = (Map<String, Object>) report.get("deterministicCost");
     assertThat(detCost.get("sufficientEvidence")).isEqualTo(true);
     assertThat(((Number) detCost.get("estimatedMonthlyCostINR")).doubleValue()).isGreaterThan(0.0);
+    assertThat(((Number) detCost.get("threeYearTcoINR")).longValue()).isGreaterThan(0L);
+    assertThat(((Number) detCost.get("fiveYearTcoINR")).longValue())
+        .isGreaterThan(((Number) detCost.get("threeYearTcoINR")).longValue());
+    assertThat(detCost).containsKey("managedServicesBreakdown");
+
+    // 5b. Verify Reverse Canonical IRM Architecture + per-component reasons + editable PUT
+    Map<String, Object> reverseIrm = (Map<String, Object>) report.get("reverseIrm");
+    assertThat(reverseIrm).isNotNull();
+    List<Map<String, Object>> irmResources =
+        (List<Map<String, Object>>) reverseIrm.get("resources");
+    assertThat(irmResources).isNotEmpty();
+    for (Map<String, Object> node : irmResources) {
+      assertThat(String.valueOf(node.get("reason"))).isNotBlank();
+    }
+    assertThat(String.valueOf(reverseIrm.get("openTofuHcl"))).contains("resource \"meghastra_irm_");
+
+    String editedIrmRaw =
+        mockMvc
+            .perform(
+                put("/api/v1/website-intelligence/audits/" + auditId + "/architecture")
+                    .header("Authorization", "Bearer " + architectJwt)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        "{\"multiAz\":true,\"cacheEnabled\":false,\"autoscaling\":{\"predictivePrewarm\":true}}"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    Map<String, Object> editedIrm = objectMapper.readValue(editedIrmRaw, new TypeReference<>() {});
+    assertThat(editedIrm.get("cacheEnabled")).isEqualTo(false);
+    List<Map<String, Object>> editedNodes = (List<Map<String, Object>>) editedIrm.get("resources");
+    assertThat(editedNodes).noneMatch(n -> "cache".equals(n.get("category")));
+
+    // 5c. Execute assessment-linked stress & failure simulations and verify persistence under auditId
+    for (String preset : List.of("exam-day-spike", "traffic-10x", "database-failure", "az-failure", "storage-growth")) {
+      String simRaw =
+          mockMvc
+              .perform(
+                  post("/api/v1/website-intelligence/audits/" + auditId + "/simulations")
+                      .header("Authorization", "Bearer " + architectJwt)
+                      .contentType(MediaType.APPLICATION_JSON)
+                      .content("{\"preset\":\"" + preset + "\"}"))
+              .andExpect(status().isOk())
+              .andReturn()
+              .getResponse()
+              .getContentAsString();
+      Map<String, Object> simDto = objectMapper.readValue(simRaw, new TypeReference<>() {});
+      assertThat(simDto.get("auditId")).isEqualTo(auditId);
+      assertThat(simDto.get("provenance")).isEqualTo("SIMULATED_THEORETICAL_ESTIMATE");
+    }
+
+    String simListRaw =
+        mockMvc
+            .perform(
+                get("/api/v1/website-intelligence/audits/" + auditId + "/simulations")
+                    .header("Authorization", "Bearer " + architectJwt))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    List<Map<String, Object>> simList =
+        objectMapper.readValue(simListRaw, new TypeReference<>() {});
+    assertThat(simList.size()).isGreaterThanOrEqualTo(6);
 
     // 6. Download binary OpenPDF report and verify valid %PDF-1. header
     byte[] pdfBytes =
@@ -432,6 +496,49 @@ class WebsiteIntelligenceIntegrationTests {
             get("/api/v1/public/website-intelligence/audits/" + pubAuditId)
                 .header("X-Anonymous-Owner-Key", anonKeyB))
         .andExpect(status().isForbidden());
+
+    // OwnerKey-A can complete the full public no-login calculator workflow end-to-end
+    mockMvc
+        .perform(
+            get("/api/v1/public/website-intelligence/audits/" + pubAuditId + "/status")
+                .header("X-Anonymous-Owner-Key", anonKeyA))
+        .andExpect(status().isOk());
+    mockMvc
+        .perform(
+            get("/api/v1/public/website-intelligence/audits/" + pubAuditId + "/findings")
+                .header("X-Anonymous-Owner-Key", anonKeyA))
+        .andExpect(status().isOk());
+    mockMvc
+        .perform(
+            get("/api/v1/public/website-intelligence/audits/" + pubAuditId + "/questionnaire")
+                .header("X-Anonymous-Owner-Key", anonKeyA))
+        .andExpect(status().isOk());
+    mockMvc
+        .perform(
+            post("/api/v1/public/website-intelligence/audits/" + pubAuditId + "/questionnaire/responses")
+                .header("X-Anonymous-Owner-Key", anonKeyA)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"responses\":[{\"id\":\"expected_daily_users\",\"value\":\"4500\",\"unknown\":false},{\"id\":\"peak_rps\",\"value\":\"220\",\"unknown\":false}]}"))
+        .andExpect(status().isOk());
+    mockMvc
+        .perform(
+            get("/api/v1/public/website-intelligence/audits/" + pubAuditId + "/architecture")
+                .header("X-Anonymous-Owner-Key", anonKeyA))
+        .andExpect(status().isOk());
+    mockMvc
+        .perform(
+            post("/api/v1/public/website-intelligence/audits/" + pubAuditId + "/simulations")
+                .header("X-Anonymous-Owner-Key", anonKeyA)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"preset\":\"traffic-5x\"}"))
+        .andExpect(status().isOk());
+    mockMvc
+        .perform(
+            get("/api/v1/public/website-intelligence/audits/" + pubAuditId + "/report/pdf")
+                .header("X-Anonymous-Owner-Key", anonKeyA))
+        .andExpect(status().isOk())
+        .andExpect(header().string("Content-Type", MediaType.APPLICATION_PDF_VALUE));
   }
 
   private String login(String email, String password) throws Exception {

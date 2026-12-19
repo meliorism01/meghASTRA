@@ -132,7 +132,7 @@ export function LandingPage() {
 
           <div className="flex items-center gap-2 shrink-0">
             <button
-              onClick={() => navigate('/website-intelligence')}
+              onClick={() => navigate('/calculator?mode=website')}
               className="hidden md:inline-flex cw-btn-secondary px-3.5 py-1.5 text-xs font-semibold items-center gap-1.5"
             >
               <Globe className="w-3.5 h-3.5 text-[#2459C9]" />
@@ -487,7 +487,7 @@ export function LandingPage() {
                   navigate(
                     isAuthenticated
                       ? '/platform/intelligence/website-audit'
-                      : '/website-intelligence'
+                      : '/calculator?mode=website'
                   )
                 }
                 className="cw-btn-secondary px-4 py-2.5 text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0"
