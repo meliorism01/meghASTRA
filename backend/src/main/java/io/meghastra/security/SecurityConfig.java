@@ -58,8 +58,12 @@ public class SecurityConfig {
                     .permitAll()
                     .requestMatchers(
                         "/health",
+                        "/health/**",
+                        "/api/v1/openapi.json",
                         "/api/estimate",
                         "/api/public/**",
+                        "/api/v1/public/**",
+                        "/api/v1/devops/webhooks/**",
                         "/api/v1/auth/register",
                         "/api/v1/auth/login",
                         "/api/v1/auth/refresh",
@@ -89,8 +93,12 @@ public class SecurityConfig {
             "Accept",
             "X-Workspace-Id",
             "X-Project-Id",
-            "X-Anonymous-Owner-Key"));
-    cfg.setExposedHeaders(List.of("X-RateLimit-Limit", "X-RateLimit-Remaining"));
+            "X-Anonymous-Owner-Key",
+            "X-Correlation-Id",
+            "X-Hub-Signature-256",
+            "X-Gitlab-Token"));
+    cfg.setExposedHeaders(
+        List.of("X-RateLimit-Limit", "X-RateLimit-Remaining", "X-Correlation-Id"));
     cfg.setAllowCredentials(true);
     UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
     source.registerCorsConfiguration("/**", cfg);

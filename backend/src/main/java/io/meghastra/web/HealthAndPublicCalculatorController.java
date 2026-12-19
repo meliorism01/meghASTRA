@@ -4,11 +4,13 @@ import io.meghastra.domain.ScenarioEntity;
 import io.meghastra.repository.ScenarioRepository;
 import io.meghastra.security.CryptoTokenService;
 import io.meghastra.service.DeterministicCloudEngineService;
+import java.sql.Connection;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import javax.sql.DataSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,23 +26,33 @@ public class HealthAndPublicCalculatorController {
   private final DeterministicCloudEngineService engineService;
   private final ScenarioRepository scenarioRepo;
   private final CryptoTokenService tokenService;
+  private final DataSource dataSource;
 
   public HealthAndPublicCalculatorController(
       DeterministicCloudEngineService engineService,
       ScenarioRepository scenarioRepo,
-      CryptoTokenService tokenService) {
+      CryptoTokenService tokenService,
+      DataSource dataSource) {
     this.engineService = engineService;
     this.scenarioRepo = scenarioRepo;
     this.tokenService = tokenService;
+    this.dataSource = dataSource;
   }
 
   @GetMapping("/health")
   public Map<String, Object> health() {
+    boolean dbValid = false;
+    String dbProduct = "Unknown";
+    try (Connection conn = dataSource.getConnection()) {
+      dbValid = conn.isValid(2);
+      dbProduct = conn.getMetaData().getDatabaseProductName();
+    } catch (Exception ignored) {
+    }
     Map<String, Object> resp = new LinkedHashMap<>();
-    resp.put("status", "UP");
+    resp.put("status", dbValid ? "UP" : "DEGRADED");
     resp.put("service", "MEGHASTRA Dual-Entry Cloud Intelligence API");
-    resp.put("version", "2.0.0");
-    resp.put("database", "PostgreSQL-Compatible SQL Engine (Connected)");
+    resp.put("version", "2.1.0");
+    resp.put("database", dbValid ? dbProduct + " (Connected)" : "Disconnected");
     resp.put("timestamp", Instant.now().toString());
     return resp;
   }

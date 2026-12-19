@@ -39,6 +39,7 @@ public class PublicRateLimitFilter extends OncePerRequestFilter {
     String path = request.getRequestURI();
     boolean isRateLimitedPublic =
         path.startsWith("/api/public/")
+            || path.startsWith("/api/v1/public/")
             || path.equals("/api/estimate")
             || path.startsWith("/api/v1/auth/login")
             || path.startsWith("/api/v1/auth/forgot-password");
