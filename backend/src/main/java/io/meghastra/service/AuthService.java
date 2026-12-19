@@ -5,17 +5,21 @@ import io.meghastra.domain.DepartmentEntity;
 import io.meghastra.domain.OrganizationEntity;
 import io.meghastra.domain.PasswordResetTokenEntity;
 import io.meghastra.domain.PlatformRole;
+import io.meghastra.domain.ProjectEntity;
 import io.meghastra.domain.RefreshTokenEntity;
 import io.meghastra.domain.ScenarioEntity;
 import io.meghastra.domain.UserAccountEntity;
+import io.meghastra.domain.UserSessionEntity;
 import io.meghastra.domain.WorkspaceRecordEntity;
 import io.meghastra.repository.AuditLogRepository;
 import io.meghastra.repository.DepartmentRepository;
 import io.meghastra.repository.OrganizationRepository;
 import io.meghastra.repository.PasswordResetTokenRepository;
+import io.meghastra.repository.ProjectRepository;
 import io.meghastra.repository.RefreshTokenRepository;
 import io.meghastra.repository.ScenarioRepository;
 import io.meghastra.repository.UserAccountRepository;
+import io.meghastra.repository.UserSessionRepository;
 import io.meghastra.repository.WorkspaceRepository;
 import io.meghastra.security.CryptoTokenService;
 import java.time.Instant;
@@ -36,6 +40,8 @@ public class AuthService {
   private final OrganizationRepository orgRepo;
   private final DepartmentRepository deptRepo;
   private final WorkspaceRepository workspaceRepo;
+  private final ProjectRepository projectRepo;
+  private final UserSessionRepository sessionRepo;
   private final RefreshTokenRepository refreshRepo;
   private final PasswordResetTokenRepository resetRepo;
   private final ScenarioRepository scenarioRepo;
@@ -48,6 +54,8 @@ public class AuthService {
       OrganizationRepository orgRepo,
       DepartmentRepository deptRepo,
       WorkspaceRepository workspaceRepo,
+      ProjectRepository projectRepo,
+      UserSessionRepository sessionRepo,
       RefreshTokenRepository refreshRepo,
       PasswordResetTokenRepository resetRepo,
       ScenarioRepository scenarioRepo,
@@ -58,6 +66,8 @@ public class AuthService {
     this.orgRepo = orgRepo;
     this.deptRepo = deptRepo;
     this.workspaceRepo = workspaceRepo;
+    this.projectRepo = projectRepo;
+    this.sessionRepo = sessionRepo;
     this.refreshRepo = refreshRepo;
     this.resetRepo = resetRepo;
     this.scenarioRepo = scenarioRepo;
@@ -100,6 +110,7 @@ public class AuthService {
     String orgSlug = baseSlug + "-" + UUID.randomUUID().toString().substring(0, 6);
     String orgId = "org-" + UUID.randomUUID().toString().substring(0, 8);
     String wsId = "ws-" + UUID.randomUUID().toString().substring(0, 8);
+    String projId = "proj-" + UUID.randomUUID().toString().substring(0, 8);
     String userId = "usr-" + UUID.randomUUID().toString().substring(0, 8);
 
     OrganizationEntity org = new OrganizationEntity(orgId, orgTitle, orgSlug, "Enterprise", false);
@@ -110,6 +121,20 @@ public class AuthService {
             wsId, orgId, "Primary Cloud Workspace", "primary-cloud", "Production", "Strict Org + Workspace RLS");
     workspaceRepo.save(ws);
 
+    projectRepo.save(
+        new ProjectEntity(
+            projId,
+            orgId,
+            wsId,
+            "Primary Cloud Application",
+            "primary-cloud-app",
+            "Production",
+            "ap-south-1 (Mumbai)",
+            60_000L,
+            20_560L,
+            10,
+            "Default enterprise project initialized on tenant registration."));
+
     deptRepo.save(
         new DepartmentEntity(
             "dept-" + UUID.randomUUID().toString().substring(0, 8),
@@ -118,7 +143,7 @@ public class AuthService {
             "CLOUD-ENG",
             fullName,
             120_000L,
-            24_500L,
+            20_560L,
             1));
 
     PlatformRole assignedRole = PlatformRole.ORG_OWNER;
@@ -248,6 +273,10 @@ public class AuthService {
               List<RefreshTokenEntity> family = refreshRepo.findByFamilyId(stored.getFamilyId());
               family.forEach(rt -> rt.setRevoked(true));
               refreshRepo.saveAll(family);
+
+              List<UserSessionEntity> sessions = sessionRepo.findByUserId(stored.getUserId());
+              sessions.forEach(s -> s.setActive(false));
+              sessionRepo.saveAll(sessions);
             });
   }
 
@@ -310,10 +339,14 @@ public class AuthService {
     reset.setUsed(true);
     resetRepo.save(reset);
 
-    // Revoke all active refresh tokens on password reset
+    // Revoke all active refresh tokens and sessions on password reset
     List<RefreshTokenEntity> userTokens = refreshRepo.findByUserId(user.getId());
     userTokens.forEach(rt -> rt.setRevoked(true));
     refreshRepo.saveAll(userTokens);
+
+    List<UserSessionEntity> sessions = sessionRepo.findByUserId(user.getId());
+    sessions.forEach(s -> s.setActive(false));
+    sessionRepo.saveAll(sessions);
 
     return Map.of("status", "PASSWORD_UPDATED", "email", user.getEmail());
   }
@@ -378,6 +411,8 @@ public class AuthService {
     OrganizationEntity org = orgRepo.findById(user.getOrganizationId()).orElse(null);
     List<WorkspaceRecordEntity> workspaces =
         workspaceRepo.findByOrganizationIdOrderByCreatedAtAsc(user.getOrganizationId());
+    List<ProjectEntity> projects =
+        projectRepo.findByOrganizationIdAndArchivedFalseOrderByCreatedAtAsc(user.getOrganizationId());
 
     Map<String, Object> userMap = new LinkedHashMap<>();
     userMap.put("id", user.getId());
@@ -398,6 +433,7 @@ public class AuthService {
     payload.put("user", userMap);
     payload.put("organization", org);
     payload.put("workspaces", workspaces);
+    payload.put("projects", projects);
     return payload;
   }
 
@@ -405,19 +441,31 @@ public class AuthService {
       UserAccountEntity user, String familyId, int transferredScenariosCount) {
     CryptoTokenService.IssuedAccessToken access = tokenService.createAccessToken(user);
     String rawRefresh = tokenService.generateOpaqueToken(32);
+    Instant refreshExpiry = Instant.now().plusSeconds(tokenService.getRefreshTokenTtlSeconds());
     RefreshTokenEntity refreshEntity =
         new RefreshTokenEntity(
             "rt-" + UUID.randomUUID().toString().substring(0, 10),
             tokenService.sha256Hex(rawRefresh),
             user.getId(),
             familyId,
-            Instant.now().plusSeconds(tokenService.getRefreshTokenTtlSeconds()));
+            refreshExpiry);
     refreshRepo.save(refreshEntity);
+
+    UserSessionEntity session =
+        new UserSessionEntity(
+            "ses-" + UUID.randomUUID().toString().substring(0, 10),
+            user.getId(),
+            user.getOrganizationId(),
+            "127.0.0.1",
+            "MEGHASTRA-Client/2.1",
+            refreshExpiry);
+    sessionRepo.save(session);
 
     Map<String, Object> resp = buildUserProfilePayload(user);
     resp.put("accessToken", access.token());
     resp.put("accessTokenExpiresAt", access.expiresAtEpochSec());
     resp.put("refreshToken", rawRefresh);
+    resp.put("sessionId", session.getId());
     resp.put("transferredScenariosCount", transferredScenariosCount);
     return resp;
   }
