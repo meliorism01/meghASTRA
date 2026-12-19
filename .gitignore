@@ -22,3 +22,19 @@ backend/data/
 Thumbs.db
 .idea/
 .vscode/
+
+# Python Microservice Caches & VirtualEnvs
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Local AI Model Weights (NEVER commit model weights)
+*.gguf
+*.ggml
+*.safetensors
+*.pt
+*.pth
+models/
+weights/
