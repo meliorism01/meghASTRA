@@ -112,12 +112,12 @@ async function fetchWithTimeout(
   } catch (err: unknown) {
     if (err instanceof DOMException && err.name === 'AbortError') {
       throw new ApiRequestError(
-        `Request timed out after ${timeoutMs}ms (${url}). Verify that the CloudWise backend is reachable.`,
+        `Request timed out after ${timeoutMs}ms (${url}). Verify that the MEGHASTRA backend is reachable.`,
         'timeout'
       );
     }
     throw new ApiRequestError(
-      `Unable to reach CloudWise backend at ${url}. Operating in local deterministic Simulation Mode.`,
+      `Unable to reach MEGHASTRA backend at ${url}. Operating in local deterministic Simulation Mode.`,
       'network'
     );
   } finally {
@@ -536,7 +536,7 @@ export const aiAssistantApi = {
 };
 
 /**
- * Modular CloudWise Backend Domain Service Registry
+ * Modular MEGHASTRA Backend Domain Service Registry
  * Prepared for Java 21 + Spring Boot + PostgreSQL/Supabase + FastAPI AI Microservice
  */
 export const cloudwiseServiceRegistry = {

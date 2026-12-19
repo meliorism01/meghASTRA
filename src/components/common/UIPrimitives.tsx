@@ -381,7 +381,7 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, ErrorBo
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error('CloudWise UI ErrorBoundary caught:', error, info);
+    console.error('MEGHASTRA UI ErrorBoundary caught:', error, info);
   }
 
   render() {
@@ -391,7 +391,7 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, ErrorBo
           <div className="cw-card max-w-lg w-full p-6">
             <div className="flex items-center gap-2 text-rose-600 font-bold text-base mb-2">
               <Sparkles className="w-5 h-5" />
-              CloudWise Module Recovery
+              MEGHASTRA Module Recovery
             </div>
             <p className="text-xs text-[#425466] mb-3">
               A component encountered an unexpected state error:{' '}

@@ -231,7 +231,7 @@ export const useCloudWiseStore = create<CloudWiseState>()(
               lastCheckedAt: new Date().toLocaleTimeString(),
               latencyMs: res.latencyMs,
               baseUrl,
-              message: `Connected to CloudWise API (${res.payload.status || 'UP'} · ${res.latencyMs}ms)`,
+              message: `Connected to MEGHASTRA API (${res.payload.status || 'UP'} · ${res.latencyMs}ms)`,
             },
           });
         } catch (err) {

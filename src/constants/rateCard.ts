@@ -1,7 +1,7 @@
 import { ApplicationTemplateId, InstanceSizeTier, WorkloadConfig } from '@/types/infrastructure';
 
 /**
- * Official CloudWise / ABES Hackathon Rate Card (Immutable Constants)
+ * Official MEGHASTRA / ABES Hackathon Rate Card (Immutable Constants)
  * Do not modify these figures.
  */
 export const ABES_RATE_CARD = {

@@ -8,7 +8,7 @@ export interface ConvergenceNodeItem {
 
 /**
  * Exact visual reconstruction of Screenshot 2 (`Many voices in, one note out` ->
- * CloudWise Starfield Orbital Synthesis Graph):
+ * MEGHASTRA Starfield Orbital Synthesis Graph):
  * - Deep cosmos radial gradient (`#0b2255 -> #071231 -> #050b1f`)
  * - 80 twinkling `#CFE8FF` starfield particles
  * - 5 circular source nodes on the left with glowing active cobalt ring
