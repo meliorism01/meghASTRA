@@ -9,7 +9,7 @@ export function TemplateBackground() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none select-none fixed inset-0 z-0 overflow-hidden bg-[#F6F9FC]"
+      className="pointer-events-none select-none fixed inset-0 -z-10 overflow-hidden bg-[#F6F9FC]"
     >
       <div
         className="absolute inset-x-0 top-0 h-[520px] opacity-80"

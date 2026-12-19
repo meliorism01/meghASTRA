@@ -151,7 +151,7 @@ export function LandingPage() {
       </div>
 
       {/* Architectural 1px Framed Container */}
-      <main className="px-4 sm:px-6 lg:px-8 pb-16">
+      <main className="relative z-10 px-4 sm:px-6 lg:px-8 pb-16">
         <div className="max-w-[1320px] mx-auto border-x border-[#E3E8EE] bg-white/95 px-4 sm:px-7 lg:px-10">
           {/* =================================================================
               SECTION 1: HERO + TWO PRIMARY PRODUCT ENTRY JOURNEYS

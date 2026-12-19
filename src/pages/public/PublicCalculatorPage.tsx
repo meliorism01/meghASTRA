@@ -409,7 +409,7 @@ export function PublicCalculatorPage() {
         </header>
       </div>
 
-      <main className="px-4 sm:px-6 lg:px-8 pb-16">
+      <main className="relative z-10 px-4 sm:px-6 lg:px-8 pb-16">
         <div className="max-w-[1320px] mx-auto border-x border-[#E3E8EE] bg-white/95 px-4 sm:px-7 lg:px-10 py-6 space-y-6">
           <PageHeader
             section="Journey A · Standalone Cloud Cost Calculator & Simulation Sandbox"
