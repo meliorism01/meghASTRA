@@ -8,6 +8,9 @@ import {
   ChevronRight,
   Command,
   Menu,
+  Building2,
+  Calculator,
+  LogOut,
   Plus,
   RefreshCw,
   Search,
@@ -17,18 +20,20 @@ import {
 } from 'lucide-react';
 import { SIDEBAR_NAVIGATION } from '@/constants/navigation';
 import { ABES_RATE_CARD, OFFICIAL_AUTOSCALING_DEFAULTS } from '@/constants/rateCard';
+import { meghastraAuthApi } from '@/services/auth/meghastraAuthApi';
+import { ENTERPRISE_ROLE_LABELS, useAuthStore } from '@/store/useAuthStore';
 import { useCloudWiseStore } from '@/store/useCloudWiseStore';
-import { WaveformGlyph } from '@/components/common/UIPrimitives';
+import { StatusPill, WaveformGlyph } from '@/components/common/UIPrimitives';
 import { CommandPalette } from '@/components/layout/CommandPalette';
 import { TemplateBackground } from '@/components/layout/TemplateBackground';
 import { decodeScenarioSharePayload } from '@/utils/calculations';
 
 const PILL_SHORTCUTS = [
-  { label: 'Design', path: '/design/workload' },
-  { label: 'Architecture', path: '/design/architecture' },
-  { label: 'Simulate', path: '/simulate/autoscaling' },
-  { label: 'FinOps', path: '/finops/overview' },
-  { label: 'Operate', path: '/operate/orchestration' },
+  { label: 'Design', path: '/platform/design/workload' },
+  { label: 'Architecture', path: '/platform/design/architecture' },
+  { label: 'Simulate', path: '/platform/simulate/autoscaling' },
+  { label: 'FinOps', path: '/platform/finops/overview' },
+  { label: 'Operate', path: '/platform/operate/orchestration' },
 ];
 
 export function AppShell() {
@@ -53,6 +58,19 @@ export function AppShell() {
     updateWorkload,
   } = useCloudWiseStore();
 
+  const {
+    user,
+    organization,
+    accessToken,
+    accessTokenExpiresAt,
+    lastTransferredCount,
+    pendingTransferDraft,
+    setPendingTransferDraft,
+    rotateRefreshToken,
+    logoutSession,
+    clearTransferBanner,
+  } = useAuthStore();
+
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -63,10 +81,25 @@ export function AppShell() {
   const [newWsName, setNewWsName] = useState('');
   const [sharedBannerName, setSharedBannerName] = useState<string | null>(null);
   const [scrolledPastHero, setScrolledPastHero] = useState(false);
+  const [claimedToast, setClaimedToast] = useState<number>(0);
 
-  const isCommandCenter =
-    location.pathname === '/' || location.pathname === '/overview/command-center';
+  const isCommandCenter = location.pathname === '/platform/overview/command-center';
   const isHeroGlassNav = isCommandCenter && !scrolledPastHero;
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('claim') === '1' && accessToken) {
+      meghastraAuthApi
+        .claimAnonymous(accessToken, pendingTransferDraft)
+        .then((res) => {
+          setPendingTransferDraft(null);
+          if (res.transferredScenariosCount > 0) {
+            setClaimedToast(res.transferredScenariosCount);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [location.search, accessToken, pendingTransferDraft, setPendingTransferDraft]);
 
   useEffect(() => {
     const onScroll = () => {
@@ -89,7 +122,7 @@ export function AppShell() {
       const decoded = decodeScenarioSharePayload(shareToken);
       if (decoded?.workload) {
         updateWorkload(decoded.workload, true);
-        setSharedBannerName(decoded.name || 'Shared CloudWise Scenario');
+        setSharedBannerName(decoded.name || 'Shared MEGHASTRA Scenario');
       }
     }
   }, [location.search, updateWorkload]);
@@ -152,13 +185,13 @@ export function AppShell() {
         {/* Sidebar Top Brand & Workspace Switcher */}
         <div className="px-4 h-[64px] border-b border-[#E3E8EE] flex items-center justify-between gap-2 shrink-0">
           <NavLink
-            to="/overview/command-center"
+            to="/platform/overview/command-center"
             className="flex items-center gap-2.5 min-w-0"
           >
             <WaveformGlyph colorClass="bg-[#0A2540]" size="md" />
             {(!sidebarCollapsed || mobileMenuOpen) && (
               <span className="font-display font-semibold text-[17px] tracking-[-0.03em] text-[#0A2540] truncate">
-                cloudwise
+                meghastra
               </span>
             )}
           </NavLink>
@@ -337,7 +370,7 @@ export function AppShell() {
               </button>
 
               <NavLink
-                to="/overview/command-center"
+                to="/platform/overview/command-center"
                 className="flex items-center gap-2 shrink-0 pl-1"
               >
                 <WaveformGlyph
@@ -349,7 +382,7 @@ export function AppShell() {
                     isHeroGlassNav ? 'text-white' : 'text-[#0A2540]'
                   }`}
                 >
-                  cloudwise
+                  meghastra
                 </span>
               </NavLink>
             </div>
@@ -357,9 +390,8 @@ export function AppShell() {
             {/* Center Pill Navigation Links (Visible on xl+ where full horizontal room exists) */}
             <nav className="hidden xl:flex items-center gap-6">
               {PILL_SHORTCUTS.map((link) => {
-                const active = location.pathname.startsWith(
-                  '/' + link.path.split('/')[1]
-                );
+                const sectionSeg = link.path.split('/')[2];
+                const active = location.pathname.startsWith('/platform/' + sectionSeg);
                 return (
                   <NavLink
                     key={link.path}
@@ -456,7 +488,7 @@ export function AppShell() {
                       <button
                         onClick={() => {
                           setEnvPopoverOpen(false);
-                          navigate('/workspace/settings');
+                          navigate('/platform/workspace/settings');
                         }}
                         className="text-[11px] font-semibold text-[#2459C9] hover:underline"
                       >
@@ -496,7 +528,7 @@ export function AppShell() {
                     </div>
                     <div className="divide-y divide-[#EEF2F7] mt-1">
                       <button
-                        onClick={() => navigate('/operate/orchestration')}
+                        onClick={() => navigate('/platform/operate/orchestration')}
                         className="w-full text-left py-2.5 px-2 hover:bg-[#F6F9FC] rounded-xl"
                       >
                         <div className="text-xs font-semibold text-[#0A2540]">
@@ -507,7 +539,7 @@ export function AppShell() {
                         </div>
                       </button>
                       <button
-                        onClick={() => navigate('/intelligence/recommendations')}
+                        onClick={() => navigate('/platform/intelligence/recommendations')}
                         className="w-full text-left py-2.5 px-2 hover:bg-[#F6F9FC] rounded-xl"
                       >
                         <div className="text-xs font-semibold text-[#0A2540]">
@@ -536,35 +568,78 @@ export function AppShell() {
                 <BookOpen className="w-4 h-4" />
               </button>
 
-              {/* Profile */}
+              {/* Profile & RBAC Session Menu */}
               <div className="relative">
                 <button
                   onClick={() => setProfileOpen(!profileOpen)}
-                  className={`hidden sm:inline-flex text-[13px] font-medium px-2 py-1 ${
+                  className={`hidden sm:inline-flex items-center gap-1.5 text-[12.5px] font-semibold px-2.5 py-1 rounded-full ${
                     isHeroGlassNav
-                      ? 'text-[#DCE9FF] hover:text-white'
-                      : 'text-[#425466] hover:text-[#0A2540]'
+                      ? 'text-white hover:bg-white/10'
+                      : 'text-[#0A2540] hover:bg-[#EEF2F7]'
                   }`}
                 >
-                  Manik M.
+                  <span>{user ? user.fullName.split(' ')[0] : 'Account'}</span>
+                  {user && (
+                    <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-[#2459C9] text-white">
+                      {user.role.replace('ORG_', '').replace('_', ' ')}
+                    </span>
+                  )}
                 </button>
                 {profileOpen && (
-                  <div className="absolute right-0 mt-2.5 w-56 cw-card p-2 z-50 shadow-xl text-xs">
-                    <div className="px-2.5 py-2 border-b border-[#EEF2F7]">
-                      <div className="font-bold text-[#0A2540]">Manik Mehra</div>
-                      <div className="text-[11px] text-[#5C6B80]">Owner · Multi-Tenant Admin</div>
+                  <div className="absolute right-0 mt-2.5 w-72 cw-card p-3 z-50 shadow-xl text-xs space-y-2">
+                    <div className="px-2 py-2 border-b border-[#EEF2F7] space-y-1">
+                      <div className="font-bold text-[#0A2540]">{user?.fullName || 'Engineer'}</div>
+                      <div className="text-[11px] font-mono text-[#5C6B80] truncate">{user?.email}</div>
+                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                        {user && (
+                          <StatusPill
+                            status={ENTERPRISE_ROLE_LABELS[user.role]?.label || user.role}
+                            tone={ENTERPRISE_ROLE_LABELS[user.role]?.badgeTone || 'indigo'}
+                          />
+                        )}
+                        {organization?.demo && (
+                          <StatusPill status="ABES Fictional Demo" tone="amber" />
+                        )}
+                      </div>
+                      {accessTokenExpiresAt && (
+                        <div className="text-[10px] font-mono text-[#5C6B80] pt-1">
+                          JWT Expires: {new Date(accessTokenExpiresAt * 1000).toLocaleTimeString()}
+                        </div>
+                      )}
                     </div>
+
                     <button
-                      onClick={() => navigate('/workspace/settings')}
-                      className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-[#F6F9FC] flex items-center gap-2 text-[#0A2540] mt-1 font-medium"
+                      onClick={() => navigate('/platform/enterprise/organization')}
+                      className="w-full text-left px-2.5 py-1.5 rounded-xl hover:bg-[#F6F9FC] flex items-center gap-2 text-[#0A2540] font-medium"
+                    >
+                      <Building2 className="w-3.5 h-3.5 text-[#2459C9]" /> Organization &amp; ERP Depts
+                    </button>
+                    <button
+                      onClick={() => navigate('/calculator')}
+                      className="w-full text-left px-2.5 py-1.5 rounded-xl hover:bg-[#F6F9FC] flex items-center gap-2 text-[#0A2540] font-medium"
+                    >
+                      <Calculator className="w-3.5 h-3.5 text-[#2459C9]" /> Open Public Calculator
+                    </button>
+                    <button
+                      onClick={() => rotateRefreshToken()}
+                      className="w-full text-left px-2.5 py-1.5 rounded-xl hover:bg-[#F6F9FC] flex items-center gap-2 text-[#0A2540] font-medium"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5 text-[#059669]" /> Rotate Refresh Token
+                    </button>
+                    <button
+                      onClick={() => navigate('/platform/workspace/settings')}
+                      className="w-full text-left px-2.5 py-1.5 rounded-xl hover:bg-[#F6F9FC] flex items-center gap-2 text-[#0A2540] font-medium"
                     >
                       <User className="w-3.5 h-3.5 text-[#2459C9]" /> Settings &amp; API
                     </button>
                     <button
-                      onClick={() => navigate('/intelligence/audit-logs')}
-                      className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-[#F6F9FC] flex items-center gap-2 text-[#0A2540] font-medium"
+                      onClick={async () => {
+                        await logoutSession();
+                        navigate('/');
+                      }}
+                      className="w-full text-left px-2.5 py-1.5 rounded-xl hover:bg-rose-50 flex items-center gap-2 text-rose-600 font-semibold border-t border-[#EEF2F7] pt-2"
                     >
-                      <ShieldCheck className="w-3.5 h-3.5 text-[#2459C9]" /> Audit Logs
+                      <LogOut className="w-3.5 h-3.5" /> Sign Out of Platform
                     </button>
                   </div>
                 )}
@@ -572,7 +647,7 @@ export function AppShell() {
 
               {/* Signature Pill CTA: White solid pill over dark hero (Screenshot 6), Obsidian solid pill over light sheet (Screenshots 1-5) */}
               <button
-                onClick={() => navigate('/intelligence/assistant')}
+                onClick={() => navigate('/platform/intelligence/assistant')}
                 className={`px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full text-xs sm:text-[12.5px] font-semibold shrink-0 transition-all ${
                   isHeroGlassNav
                     ? 'bg-white text-[#0A2540] hover:bg-[#F6F9FC] shadow-sm'
@@ -584,6 +659,34 @@ export function AppShell() {
             </div>
           </header>
         </div>
+
+        {/* Transferred Calculator Scenarios Banner */}
+        {(lastTransferredCount > 0 || claimedToast > 0) && (
+          <div className="mx-4 sm:mx-6 lg:mx-8 mt-2 relative z-20">
+            <div className="max-w-[1320px] mx-auto rounded-full bg-[#ECFDF5] border border-[#9FE6D8] px-4 py-2 flex items-center justify-between text-xs text-[#065F46]">
+              <span>
+                Transferred <strong>{lastTransferredCount || claimedToast}</strong> scenario(s) from the Public Cost Calculator into <strong>{organization?.name || 'your workspace'}</strong>!
+              </span>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={() => navigate('/platform/workspace/scenarios')}
+                  className="font-semibold underline"
+                >
+                  View Scenarios →
+                </button>
+                <button
+                  onClick={() => {
+                    clearTransferBanner();
+                    setClaimedToast(0);
+                  }}
+                  className="text-[#065F46] font-semibold"
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Shared Scenario Hydration Banner */}
         {sharedBannerName && (
@@ -629,7 +732,7 @@ export function AppShell() {
             <div className="flex items-center justify-between pb-3 border-b border-[#E3E8EE]">
               <div>
                 <h2 className="text-lg font-semibold font-display text-[#0A2540]">
-                  CloudWise Deterministic Engineering Reference
+                  MEGHASTRA Deterministic Engineering Reference
                 </h2>
                 <p className="text-xs text-[#5C6B80]">
                   Official Rate Card, Autoscaling Delay Equations &amp; API Integration Spec
@@ -645,7 +748,7 @@ export function AppShell() {
             <div className="mt-4 space-y-4 text-xs text-[#425466]">
               <div>
                 <h3 className="font-bold text-[#0A2540] mb-1.5">
-                  1. Official CloudWise Rate Card (720 hrs/month)
+                  1. Official MEGHASTRA Rate Card (720 hrs/month)
                 </h3>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 font-mono text-[11px] text-[#0A2540]">
                   <div className="cw-surface-subtle p-2.5">IaaS Small: ₹{ABES_RATE_CARD.IAAS_HOURLY_INR.small}/hr</div>

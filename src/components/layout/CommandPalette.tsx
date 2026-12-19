@@ -76,7 +76,7 @@ export function CommandPalette() {
         subtitle: 'Target utilization 70% · Min instances 1 · Scale-up delay 1 hour',
         onSelect: () => {
           resetAutoscalingToHackathonDefaults();
-          navigate('/simulate/autoscaling');
+          navigate('/platform/simulate/autoscaling');
           setCommandPaletteOpen(false);
         },
       }
@@ -107,7 +107,7 @@ export function CommandPalette() {
         subtitle: `${proj.region} · Budget ${formatINR(proj.monthlyBudgetINR)}/mo`,
         onSelect: () => {
           selectProject(proj.id);
-          navigate('/overview/command-center');
+          navigate('/platform/overview/command-center');
           setCommandPaletteOpen(false);
         },
       });
@@ -122,7 +122,7 @@ export function CommandPalette() {
         subtitle: `${sc.recommendedModel} · ${formatINR(sc.estimatedMonthlyINR)}/mo`,
         onSelect: () => {
           loadScenarioIntoWorkspace(sc);
-          navigate('/workspace/scenarios');
+          navigate('/platform/workspace/scenarios');
           setCommandPaletteOpen(false);
         },
       });
@@ -136,7 +136,7 @@ export function CommandPalette() {
         title: `${res.name} (${res.resourceId})`,
         subtitle: `${res.category.toUpperCase()} · ${res.region} · ${formatINR(res.monthlyCostINR)}/mo`,
         onSelect: () => {
-          navigate('/operate/infrastructure');
+          navigate('/platform/operate/infrastructure');
           setCommandPaletteOpen(false);
         },
       });
@@ -150,7 +150,7 @@ export function CommandPalette() {
         title: rec.title,
         subtitle: `${rec.category} · Save ${formatINR(rec.estimatedSavingsMonthlyINR)}/mo`,
         onSelect: () => {
-          navigate('/intelligence/recommendations');
+          navigate('/platform/intelligence/recommendations');
           setCommandPaletteOpen(false);
         },
       });
@@ -283,7 +283,7 @@ export function CommandPalette() {
             <span>↵ Open</span>
             <span>ESC Close</span>
           </div>
-          <span>CloudWise Command Interface</span>
+          <span>MEGHASTRA Command Interface</span>
         </div>
       </div>
     </div>
