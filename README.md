@@ -17,7 +17,9 @@ MEGHASTRA is a dual-entry, full-stack cloud infrastructure intelligence platform
 
 ## Technology Stack
 
-- **Backend (`backend/`)**: Java 17/21 · Spring Boot 3.4.3 · Spring Security · Spring Data JPA / Hibernate · Flyway SQL Migrations (`33` normalized tables in `V1` + `V2`) · PostgreSQL / Supabase PostgreSQL (with zero-config H2 PostgreSQL-mode local persistence).
+- **Backend (`backend/`)**: Java 17/21 · Spring Boot 3.4.3 · Spring Security · Spring Data JPA / Hibernate · Flyway SQL Migrations (`43` normalized tables across `V1`, `V2`, and `V3`) · OpenPDF (`1.3.35`) · PostgreSQL / Supabase PostgreSQL (with zero-config H2 PostgreSQL-mode local persistence).
+- **Website Audit Microservice (`services/website-audit/`)**: Python 3.11+ · FastAPI · `httpx` · `BeautifulSoup4` · `dnspython` · X.509 SSL/TLS inspection · SSRF & DNS-rebinding guard · Normalized Evidence Engine (`OBSERVED` / `INFERRED` / `USER_PROVIDED` / `UNKNOWN`).
+- **Dual-Profile Qwen AI Layer (`io.meghastra.ai.*`)**: Production Profile `Qwen/Qwen3.6-35B-A3B` (`Apache-2.0`) + Local 6 GB GPU Profile `Qwen/Qwen3-4B-GGUF` (`Qwen3-4B-Q4_K_M.gguf`, `Apache-2.0`) via `llama.cpp` / OpenAI-compatible runtime, with strict JSON schema validation and repair retries.
 - **Frontend (`src/`)**: React 18 · TypeScript · Vite 6 · Tailwind CSS · Zustand (wired to `/api/v1/platform/bootstrap` & domain REST APIs) · XYFlow / React Flow · Recharts · Lucide Icons.
 - **Packaging**: Multi-stage `backend/Dockerfile` (`eclipse-temurin:21-jre-alpine`), `Dockerfile.frontend` (`nginx:1.27-alpine`), and `docker-compose.yml` (`postgres:16-alpine` + backend + frontend).
 
@@ -60,3 +62,4 @@ Password for all demo accounts: `Demo@Meghastra2026!`
 - [ENVIRONMENT_VARIABLES.md](ENVIRONMENT_VARIABLES.md) — Complete `.env.example` variable reference.
 - [INTEGRATION_STATUS.md](INTEGRATION_STATUS.md) — Honest feature-by-feature implementation & credential status matrix.
 - [TESTING_GUIDE.md](TESTING_GUIDE.md) — Unit, integration, security, and build verification guide.
+- [WEBSITE_INTELLIGENCE_GUIDE.md](WEBSITE_INTELLIGENCE_GUIDE.md) — Complete 19-section Website Intelligence Engine architecture, Qwen hardware preflight, SSRF guard, normalized evidence, adaptive questionnaire, and 20-section PDF report guide.

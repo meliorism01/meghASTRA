@@ -1,6 +1,6 @@
 # MEGHASTRA — Frontend-to-Backend Integration & Honesty Matrix
 
-Every route in `src/App.tsx` (`45` routes total) and every backend subsystem is categorized transparently below. MEGHASTRA never claims unconfigured cloud providers or theoretical simulations are live production telemetry.
+Every route in `src/App.tsx` (`48` routes total) and every backend subsystem is categorized transparently below. MEGHASTRA never claims unconfigured cloud providers or theoretical simulations are live production telemetry.
 
 ---
 
@@ -29,3 +29,4 @@ Every route in `src/App.tsx` (`45` routes total) and every backend subsystem is 
 | **FinOps Budgets, Forecasting, Anomalies & History** | `/platform/finops/*` | `/api/v1/finops/overview`, `/budgets`, `/forecast`, `/anomalies`, `/optimization-history` | `budgets`, `optimization_history`, `pricing_catalog` | **IMPLEMENTED AND TESTED** |
 | **DevOps CI/CD Webhooks & AI Model Monitoring** | `/platform/devops/*` | `/api/v1/devops/pipelines`, `/{id}/analyze-failure`, `/webhooks/{provider}`, `/ai-models` | `cicd_pipelines`, `ai_model_deployments` | **IMPLEMENTED AND TESTED** |
 | **AI Operations Assistant & Audit Trail** | `/platform/intelligence/assistant`, `/platform/intelligence/audit-logs` | `/api/v1/ai/chat`, `/status`, `/history`, `/api/v1/audit-logs`, `/api/v1/reports/generate` | `ai_requests`, `audit_logs` | **IMPLEMENTED AND TESTED** *(Uses SQL-grounded deterministic advisor fallback unless `MEGHASTRA_AI_API_KEY` is configured)* |
+| **Website Intelligence Engine (Crawler + Qwen AI + Adaptive Questionnaire + 20-Section PDF)** | `/platform/intelligence/website-audit`, `/platform/intelligence/website-audit/:auditId`, `/website-intelligence` | `/api/v1/website-intelligence/*`, `/api/v1/public/website-intelligence/*` + FastAPI `:8091` (`/api/audit`) + Local Qwen `:8085` | `website_audits`, `website_audit_pages`, `website_technology_findings`, `website_infrastructure_findings`, `website_performance_findings`, `website_security_findings`, `website_ai_analyses`, `website_questionnaires`, `website_questionnaire_responses`, `website_audit_reports` | **IMPLEMENTED AND TESTED** *(Local dev runs Apache-2.0 `Qwen/Qwen3-4B-Q4_K_M` on RTX 4050 6 GB GPU; production profile `Qwen/Qwen3.6-35B-A3B` requires >=24 GB GPU)* |

@@ -52,3 +52,11 @@ All endpoints emit `X-Correlation-Id` and return JSON DTOs (never raw JPA entiti
 - `GET /api/v1/devops/pipelines`, `POST /api/v1/devops/pipelines/{id}/analyze`, `POST /api/v1/devops/webhooks/{provider}`, `GET /api/v1/devops/ai-models`, `PATCH /api/v1/devops/ai-models/{id}`
 - `POST /api/v1/ai/chat` (and `/ai/v1/chat`), `GET /api/v1/ai/history`, `GET /api/v1/ai/usage`
 - `GET /api/v1/reports/executive`, `GET /api/v1/audit` (paginated & filterable)
+
+### 10. Website Intelligence Engine (`WebsiteIntelligenceController` + FastAPI `:8091`)
+- `GET /api/v1/website-intelligence/model-status` & `GET /api/v1/public/website-intelligence/model-status`
+- `POST /api/v1/website-intelligence/audits`, `GET /api/v1/website-intelligence/audits`, `GET /api/v1/website-intelligence/audits/{id}`
+- `GET /api/v1/website-intelligence/audits/{id}/status`, `GET .../findings`, `GET .../questionnaire`
+- `POST /api/v1/website-intelligence/audits/{id}/questionnaire/responses`, `POST .../analysis`
+- `GET /api/v1/website-intelligence/audits/{id}/report`, `GET .../report/pdf` (`application/pdf`)
+- Controlled Public Sandbox (`X-Anonymous-Owner-Key` SHA-256 isolated): `POST/GET /api/v1/public/website-intelligence/audits`, `GET .../{id}`, `POST .../{id}/questionnaire/responses`, `GET .../{id}/report/pdf`
