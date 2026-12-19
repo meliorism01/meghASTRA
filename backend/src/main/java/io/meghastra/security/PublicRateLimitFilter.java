@@ -37,6 +37,38 @@ public class PublicRateLimitFilter extends OncePerRequestFilter {
       HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
       throws ServletException, IOException {
     String path = request.getRequestURI();
+    if (path.startsWith("/api/v1/public/sandbox-target")) {
+      String remote = request.getRemoteAddr();
+      boolean isLoopback =
+          "127.0.0.1".equals(remote)
+              || "0:0:0:0:0:0:0:1".equals(remote)
+              || "::1".equals(remote);
+      if (!isLoopback) {
+        response.setStatus(403);
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response
+            .getWriter()
+            .write("{\"error\":\"Controlled sandbox target is restricted to local authorized k6 workers.\"}");
+        return;
+      }
+      long currentMin = System.currentTimeMillis() / 60_000L;
+      WindowBucket sbBucket =
+          buckets.compute(
+              "sandbox:" + remote,
+              (k, existing) ->
+                  existing == null || existing.windowEpochMin != currentMin
+                      ? new WindowBucket(currentMin)
+                      : existing);
+      if (sbBucket.count.incrementAndGet() > 4800) {
+        response.setStatus(429);
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.getWriter().write("{\"error\":\"Sandbox target safety rate cap reached.\"}");
+        return;
+      }
+      filterChain.doFilter(request, response);
+      return;
+    }
+
     boolean isRateLimitedPublic =
         path.startsWith("/api/public/")
             || path.startsWith("/api/v1/public/")

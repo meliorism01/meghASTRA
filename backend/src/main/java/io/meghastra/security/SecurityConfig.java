@@ -59,6 +59,8 @@ public class SecurityConfig {
                     .requestMatchers(
                         "/health",
                         "/health/**",
+                        "/actuator/health",
+                        "/actuator/prometheus",
                         "/api/v1/openapi.json",
                         "/api/estimate",
                         "/api/public/**",
