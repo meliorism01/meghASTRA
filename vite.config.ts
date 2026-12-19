@@ -30,11 +30,16 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        manualChunks: {
-          'vendor-react': ['react', 'react-dom', 'react-router-dom', 'zustand'],
-          'vendor-charts': ['recharts'],
-          'vendor-flow': ['@xyflow/react'],
-          'vendor-icons': ['lucide-react'],
+        manualChunks(id) {
+          if (id.includes('node_modules')) {
+            if (id.includes('recharts') || id.includes('d3-')) return 'vendor-charts';
+            if (id.includes('@xyflow')) return 'vendor-flow';
+            if (id.includes('lucide-react')) return 'vendor-icons';
+            if (id.includes('react') || id.includes('zustand')) return 'vendor-react';
+          }
+          if (id.includes('/src/pages/public/') || id.includes('/src/pages/auth/')) {
+            return 'public-journeys';
+          }
         },
       },
     },

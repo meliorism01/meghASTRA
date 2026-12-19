@@ -1202,3 +1202,145 @@ export function runCapacityPlanningSimulation(
     points,
   };
 }
+
+export function runPerformanceSimulation(
+  workload: WorkloadConfig,
+  tier: InstanceSizeTier,
+  nodeCount: number,
+  cacheEnabled: boolean
+): {
+  cpuUtilizationPct: number;
+  memoryUtilizationPct: number;
+  dbLoadPct: number;
+  estimatedP95LatencyMs: number;
+  maxSustainableRps: number;
+  bottleneckComponent: string;
+} {
+  const spec = INSTANCE_SPECS[tier];
+  const maxSustainableRps = Math.max(1, nodeCount * spec.capacityRps);
+  const ratio = workload.peakRps / maxSustainableRps;
+  const cpuUtilizationPct = Math.min(99, Math.round(ratio * 74));
+  const memoryUtilizationPct = Math.min(97, Math.round(38 + ratio * 44));
+  const dbLoadPct = Math.min(
+    99,
+    Math.round((cacheEnabled ? 0.35 : 0.85) * ratio * 88)
+  );
+  const queueingPenalty = ratio > 0.78 ? Math.pow(ratio - 0.72, 2) * 520 : ratio * 42;
+  const estimatedP95LatencyMs = Math.round(38 + queueingPenalty + (cacheEnabled ? 0 : 28));
+  const bottleneckComponent =
+    dbLoadPct >= cpuUtilizationPct && dbLoadPct > 70
+      ? 'PostgreSQL Pool'
+      : cpuUtilizationPct > 80
+      ? 'Compute vCPU'
+      : 'Healthy Headroom';
+  return {
+    cpuUtilizationPct,
+    memoryUtilizationPct,
+    dbLoadPct,
+    estimatedP95LatencyMs,
+    maxSustainableRps,
+    bottleneckComponent,
+  };
+}
+
+export function runFailureSimulation(
+  faultId:
+    | 'instance-crash'
+    | 'db-overload'
+    | 'network-partition'
+    | 'traffic-spike-300'
+    | 'storage-full'
+    | 'regional-outage',
+  workload: WorkloadConfig,
+  architecture: ArchitectureDefinition
+): {
+  severity: 'Moderate' | 'High' | 'Critical';
+  projectedAvailabilityPct: number;
+  capacityLossPct: number;
+  estimatedRtoMinutes: number;
+  affectedServices: string[];
+  impactSummary: string;
+  recoveryRecommendations: string[];
+} {
+  const ha = architecture.multiAz;
+  switch (faultId) {
+    case 'instance-crash':
+      return {
+        severity: 'Moderate',
+        projectedAvailabilityPct: ha ? 99.96 : 94.2,
+        capacityLossPct: 33,
+        estimatedRtoMinutes: ha ? 1 : 8,
+        affectedServices: ['Compute Pool', 'Ingress ALB'],
+        impactSummary: 'Loss of 1 compute host during active diurnal traffic window.',
+        recoveryRecommendations: [
+          'Maintain >= 2 instances across distinct availability zones.',
+          'Keep session state in Redis rather than local instance memory.',
+        ],
+      };
+    case 'db-overload':
+      return {
+        severity: 'Critical',
+        projectedAvailabilityPct: architecture.cacheEnabled ? 99.2 : 86.5,
+        capacityLossPct: 65,
+        estimatedRtoMinutes: 6,
+        affectedServices: ['PostgreSQL Primary', 'API Compute'],
+        impactSummary: `Connection pool saturation at ${workload.concurrentUsers} concurrent users.`,
+        recoveryRecommendations: [
+          'Enable PgBouncer transaction-mode connection pooling.',
+          'Offload read-heavy queries to Redis cache & read replica.',
+        ],
+      };
+    case 'network-partition':
+      return {
+        severity: 'High',
+        projectedAvailabilityPct: architecture.cdnEnabled ? 99.7 : 91.4,
+        capacityLossPct: 42,
+        estimatedRtoMinutes: 4,
+        affectedServices: ['DNS', 'Edge CDN', 'VPC Subnet'],
+        impactSummary: 'Elevated RTT and packet loss between edge PoP and origin subnet.',
+        recoveryRecommendations: [
+          'Serve cached static & API responses via CDN stale-while-revalidate.',
+          'Configure multi-AZ NAT & load balancer cross-zone routing.',
+        ],
+      };
+    case 'storage-full':
+      return {
+        severity: 'High',
+        projectedAvailabilityPct: 95.8,
+        capacityLossPct: 50,
+        estimatedRtoMinutes: 10,
+        affectedServices: ['Object Storage', 'WAL Volume'],
+        impactSummary: 'Write rejections when transactional WAL or media volume reaches 100%.',
+        recoveryRecommendations: [
+          'Set storage auto-expansion policy and 80% disk utilization alerts.',
+          'Archive cold logs to object storage lifecycle tiers.',
+        ],
+      };
+    case 'regional-outage':
+      return {
+        severity: 'Critical',
+        projectedAvailabilityPct: ha ? 98.9 : 72.0,
+        capacityLossPct: 80,
+        estimatedRtoMinutes: 25,
+        affectedServices: ['Primary Region', 'Compute', 'Database'],
+        impactSummary: `Control/data-plane disruption in ${workload.dataResidencyRegion}.`,
+        recoveryRecommendations: [
+          'Replicate PITR backups to a secondary sovereign region.',
+          'Maintain OpenTofu blueprint ready for warm-standby promotion.',
+        ],
+      };
+    default:
+      return {
+        severity: 'Critical',
+        projectedAvailabilityPct: architecture.autoscaling.scaleUpDelayHours === 0 ? 99.9 : 96.4,
+        capacityLossPct: 58,
+        estimatedRtoMinutes: architecture.autoscaling.scaleUpDelayHours * 60 || 5,
+        affectedServices: ['Autoscaling Group', 'Load Balancer', 'Database'],
+        impactSummary: `Sudden 4× surge (${workload.peakRps * 4} RPS) hits 1-hour VM provisioning delay.`,
+        recoveryRecommendations: [
+          'Schedule predictive pre-warming 60 minutes ahead of expected surges.',
+          'Enable Edge CDN caching and API rate-limiting burst queues.',
+        ],
+      };
+  }
+}

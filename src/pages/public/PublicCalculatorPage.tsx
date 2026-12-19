@@ -542,7 +542,7 @@ export function PublicCalculatorPage() {
                         <div className="text-[9.5px] font-mono uppercase text-[#2459C9] font-semibold">
                           {tpl.badge}
                         </div>
-                        <div className="font-semibold text-[#0A2540] mt-0.5">{tpl.label}</div>
+                        <div className="font-semibold text-[#0A2540] mt-0.5">{tpl.name}</div>
                       </button>
                     );
                   })}
@@ -725,8 +725,8 @@ export function PublicCalculatorPage() {
               <div className="cw-card p-6">
                 <TrafficCurveEditor
                   hourlyRps={workload.hourlyTrafficRps}
-                  onHourChange={setHourlyTrafficValue}
-                  onApplyCurve={setHourlyTrafficCurve}
+                  onChangeHour={setHourlyTrafficValue}
+                  onChangeCurve={setHourlyTrafficCurve}
                 />
               </div>
             </div>
