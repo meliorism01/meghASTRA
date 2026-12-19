@@ -57,7 +57,7 @@ public class HealthAndPublicCalculatorController {
     return resp;
   }
 
-  @PostMapping({"/api/estimate", "/api/public/calculate"})
+  @PostMapping({"/api/estimate", "/api/public/calculate", "/api/v1/public/calculator/estimate"})
   public Map<String, Object> estimate(@RequestBody Map<String, Object> body) {
     int users = toInt(body.get("expectedUsers"), 0);
     int rps = toInt(body.get("peakRps"), 0);
@@ -68,7 +68,7 @@ public class HealthAndPublicCalculatorController {
     return engineService.calculateEstimate(body);
   }
 
-  @GetMapping("/api/public/scenarios")
+  @GetMapping({"/api/public/scenarios", "/api/v1/public/scenarios"})
   public List<Map<String, Object>> listAnonymousScenarios(
       @RequestHeader(value = "X-Anonymous-Owner-Key", required = false) String ownerKey) {
     String ownerHash = requireOwnerHash(ownerKey);
@@ -79,7 +79,7 @@ public class HealthAndPublicCalculatorController {
         .toList();
   }
 
-  @PostMapping("/api/public/scenarios")
+  @PostMapping({"/api/public/scenarios", "/api/v1/public/scenarios"})
   public Map<String, Object> saveAnonymousScenario(
       @RequestHeader(value = "X-Anonymous-Owner-Key", required = false) String ownerKey,
       @RequestBody Map<String, Object> body) {
@@ -115,7 +115,7 @@ public class HealthAndPublicCalculatorController {
     return toPublicScenarioDto(entity);
   }
 
-  @DeleteMapping("/api/public/scenarios/{id}")
+  @DeleteMapping({"/api/public/scenarios/{id}", "/api/v1/public/scenarios/{id}"})
   public Map<String, Object> deleteAnonymousScenario(
       @PathVariable String id,
       @RequestHeader(value = "X-Anonymous-Owner-Key", required = false) String ownerKey) {
@@ -124,7 +124,7 @@ public class HealthAndPublicCalculatorController {
     return Map.of("deleted", true, "id", id);
   }
 
-  @PostMapping("/api/public/scenarios/{id}/share")
+  @PostMapping({"/api/public/scenarios/{id}/share", "/api/v1/public/scenarios/{id}/share"})
   public Map<String, Object> createRevocableShareLink(
       @PathVariable String id,
       @RequestHeader(value = "X-Anonymous-Owner-Key", required = false) String ownerKey) {
@@ -142,7 +142,7 @@ public class HealthAndPublicCalculatorController {
         "shareRevoked", false);
   }
 
-  @PostMapping("/api/public/scenarios/{id}/revoke")
+  @PostMapping({"/api/public/scenarios/{id}/revoke", "/api/v1/public/scenarios/{id}/revoke"})
   public Map<String, Object> revokeShareLink(
       @PathVariable String id,
       @RequestHeader(value = "X-Anonymous-Owner-Key", required = false) String ownerKey) {
@@ -154,7 +154,7 @@ public class HealthAndPublicCalculatorController {
     return Map.of("id", sc.getId(), "shareRevoked", true);
   }
 
-  @GetMapping("/api/public/shared/{shareToken}")
+  @GetMapping({"/api/public/shared/{shareToken}", "/api/v1/public/scenarios/shared/{shareToken}"})
   public Map<String, Object> resolveSharedScenario(@PathVariable String shareToken) {
     ScenarioEntity sc =
         scenarioRepo
@@ -167,7 +167,7 @@ public class HealthAndPublicCalculatorController {
     return toPublicScenarioDto(sc);
   }
 
-  @PostMapping("/api/public/reports/export")
+  @PostMapping({"/api/public/reports/export", "/api/v1/public/calculator/reports/export"})
   public Map<String, Object> generateReport(@RequestBody Map<String, Object> payload) {
     Map<String, Object> calc = engineService.calculateEstimate(payload);
     String appName = String.valueOf(calc.get("applicationName"));
