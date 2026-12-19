@@ -1,38 +1,49 @@
-# CloudWise — Intelligent Cloud Infrastructure Design, Optimization & Orchestration Platform
+# MEGHASTRA — Dual-Entry Cloud Infrastructure Intelligence Platform
 
-**Design. Simulate. Deploy. Monitor. Optimize.**
+**MEGHASTRA** is a full-stack cloud infrastructure cost calculation, multi-engine workload simulation, architecture design, FinOps, observability, and human-gated cloud orchestration platform built around **two distinct product journeys**:
 
-CloudWise is an enterprise-grade cloud infrastructure design, FinOps cost intelligence, deterministic workload simulation, and controlled orchestration frontend built with **React 18, TypeScript, Vite, Tailwind CSS, Zustand, React Flow (`@xyflow/react`), Recharts, and Lucide Icons**.
+1. **Journey A — Public Cloud Cost Calculator & Simulator (`/calculator`)**:
+   - **Zero account or login required.**
+   - Editable workload & 24-hour request curve modeling (`College ERP`, `Food Delivery`, `E-Commerce`, `SaaS`, `CMS`, `AI/ML`, `Custom`).
+   - **8-Model Comparison**: `IaaS`, `PaaS`, `SaaS`, `Public Cloud`, `Private Cloud`, `Hybrid Cloud`, `Community Cloud`, and `On-Premise Infrastructure`.
+   - **Deterministic Cost & Break-Even Engine**: Monthly compute, storage (`₹2/GB/mo`), egress (`₹5/GB`), 40% Reserved IaaS, 36-month On-Premise amortization (`₹2,40,000` upfront + `₹3,000/mo` upkeep), cost per user, and cost per 1M requests across `720 hours/month`.
+   - **5 Specialized Simulators**: Autoscaling (`1-hour` boot delay), Performance, Workload Burst, Failure Chaos, and 12/24-Month Capacity Planning.
+   - **Anonymous Database Persistence & Revocable Sharing**: Cryptographically isolated `X-Anonymous-Owner-Key` scenarios in SQL, side-by-side comparisons, revocable `/share/:shareToken` URLs, Markdown/JSON report export, and **zero-loss transfer into an authenticated workspace**.
+
+2. **Journey B — Full Authenticated MEGHASTRA Platform (`/platform/*`)**:
+   - Protected by **BCrypt (cost 12)** password hashing, **HS256 JWT** access tokens, **Refresh-Token Rotation** with token-family reuse revocation, and time-limited password reset tokens.
+   - **7 Granular Enterprise Roles**: `SUPER_ADMIN`, `ORG_OWNER`, `ORG_ADMIN`, `CLOUD_ARCHITECT`, `DEVELOPER`, `FINANCE_MANAGER`, and `VIEWER`.
+   - **39 Integrated Platform Modules** across Overview, Infrastructure Intelligence (Interactive React Flow Designer + OpenTofu HCL), Simulation, Cloud Operations (Provisioning + 9-Stage Approval Center), Monitoring, FinOps, DevOps CI/CD & GPU Canary Intelligence, AI Operations Assistant, and Enterprise / ERP Department Governance.
+   - Includes a pre-seeded **ABES Fictional Demonstration Organization** (fictional records & credentials only; no claim of official affiliation).
 
 ---
 
-## Core Capabilities
+## Tech Stack
 
-1. **CloudWise Design** — Workload Intelligence form with 7 domain presets, interactive 24-hour RPS curve editor, React Flow Architecture Graph Generator powered by a single Central Infrastructure Resource Model, and explainable `IaaS / PaaS / SaaS` + `Public / Private / Hybrid / Community` recommendations.
-2. **CloudWise Simulate** — Deterministic 24-hour Autoscaling Simulator (`ceil(RPS / (instanceCapacity × 0.70))`, minimum 1 instance, 1-hour scale-up provisioning delay, SLA breach detection, fixed vs dynamic cost savings), queueing Performance Simulator, Failure Blast-Radius Simulator, and Two-Scenario Side-by-Side Comparison.
-3. **CloudWise FinOps** — Exact CloudWise / ABES rate-card 5-option Cost Comparison Engine (`On-Demand IaaS`, `Reserved IaaS 40% Off`, `PaaS`, `SaaS`, `On-Premise` amortized over 36 months + ₹3,000/mo upkeep), 60-month Break-Even Analysis, Cost Explorer, Budgets, Forecasting, and Optimization History.
-4. **CloudWise Operate & Monitor** — Resource Inventory, 10-step OpenTofu Provisioning Wizard, Closed-Loop Deployment Orchestration (`Monitor → Detect → Recommend → Simulate → Validate Policy → Request Approval → Execute → Verify → Audit/Rollback`), Human Approval Center, Service Health Map, and Incident Correlation.
-5. **DevOps & AI Operations Intelligence** — CI/CD Pipeline telemetry, Failure Analysis, AI Model GPU/VRAM Canary Monitoring, and an epistemically grounded AI Operations Assistant.
+- **Frontend**: React 18, TypeScript, Vite 6, Tailwind CSS v4, Zustand, `@xyflow/react`, Recharts, Lucide Icons
+- **Backend (`backend/`)**: Java 17+, Spring Boot 3.4, Spring Security, Spring Data JPA, Flyway SQL Migrations, PostgreSQL / Embedded Persistent H2 (`MODE=PostgreSQL`), Bucket Rate Limiter
 
 ---
 
-## Backend API Integration
+## Running Locally
 
-Configure `.env` (or override at runtime in **Workspace → Settings → Application & API**):
-
-```env
-VITE_API_BASE_URL=http://localhost:8080
+### 1. Start the Spring Boot Backend (`http://localhost:8080`)
+```bash
+cd backend
+mvn test
+mvn spring-boot:run
 ```
 
-- `GET /health` — Live connectivity probe driving the Top Bar Operating Environment indicator (`Connected` vs `Simulation`).
-- `POST /api/estimate` — Dispatches typed workload parameters to the Java 21 + Spring Boot backend with full loading, validation (`400`/`422`), server error, empty body, and network timeout handling (never substituting fake API data on failure).
-
----
-
-## Quickstart
-
+### 2. Start the Frontend (`http://localhost:5173`)
 ```bash
 npm install
 npm run dev
-npm run build
 ```
+
+### Fictional Demo Accounts (Password: `Demo@Meghastra2026!`)
+- `owner@abes-demo.meghastra.local` (`ORG_OWNER`)
+- `architect@abes-demo.meghastra.local` (`CLOUD_ARCHITECT`)
+- `admin@abes-demo.meghastra.local` (`ORG_ADMIN`)
+- `developer@abes-demo.meghastra.local` (`DEVELOPER`)
+- `finops@abes-demo.meghastra.local` (`FINANCE_MANAGER`)
+- `viewer@abes-demo.meghastra.local` (`VIEWER` — read-only)
