@@ -1,49 +1,62 @@
-# MEGHASTRA — Dual-Entry Cloud Infrastructure Intelligence Platform
+# MEGHASTRA — Intelligent Cloud Infrastructure Design, Simulation, FinOps & Orchestration Platform
 
-**MEGHASTRA** is a full-stack cloud infrastructure cost calculation, multi-engine workload simulation, architecture design, FinOps, observability, and human-gated cloud orchestration platform built around **two distinct product journeys**:
+**Design. Simulate. Deploy. Monitor. Optimize.**
 
-1. **Journey A — Public Cloud Cost Calculator & Simulator (`/calculator`)**:
-   - **Zero account or login required.**
-   - Editable workload & 24-hour request curve modeling (`College ERP`, `Food Delivery`, `E-Commerce`, `SaaS`, `CMS`, `AI/ML`, `Custom`).
-   - **8-Model Comparison**: `IaaS`, `PaaS`, `SaaS`, `Public Cloud`, `Private Cloud`, `Hybrid Cloud`, `Community Cloud`, and `On-Premise Infrastructure`.
-   - **Deterministic Cost & Break-Even Engine**: Monthly compute, storage (`₹2/GB/mo`), egress (`₹5/GB`), 40% Reserved IaaS, 36-month On-Premise amortization (`₹2,40,000` upfront + `₹3,000/mo` upkeep), cost per user, and cost per 1M requests across `720 hours/month`.
-   - **5 Specialized Simulators**: Autoscaling (`1-hour` boot delay), Performance, Workload Burst, Failure Chaos, and 12/24-Month Capacity Planning.
-   - **Anonymous Database Persistence & Revocable Sharing**: Cryptographically isolated `X-Anonymous-Owner-Key` scenarios in SQL, side-by-side comparisons, revocable `/share/:shareToken` URLs, Markdown/JSON report export, and **zero-loss transfer into an authenticated workspace**.
-
-2. **Journey B — Full Authenticated MEGHASTRA Platform (`/platform/*`)**:
-   - Protected by **BCrypt (cost 12)** password hashing, **HS256 JWT** access tokens, **Refresh-Token Rotation** with token-family reuse revocation, and time-limited password reset tokens.
-   - **7 Granular Enterprise Roles**: `SUPER_ADMIN`, `ORG_OWNER`, `ORG_ADMIN`, `CLOUD_ARCHITECT`, `DEVELOPER`, `FINANCE_MANAGER`, and `VIEWER`.
-   - **39 Integrated Platform Modules** across Overview, Infrastructure Intelligence (Interactive React Flow Designer + OpenTofu HCL), Simulation, Cloud Operations (Provisioning + 9-Stage Approval Center), Monitoring, FinOps, DevOps CI/CD & GPU Canary Intelligence, AI Operations Assistant, and Enterprise / ERP Department Governance.
-   - Includes a pre-seeded **ABES Fictional Demonstration Organization** (fictional records & credentials only; no claim of official affiliation).
+MEGHASTRA is a dual-entry, full-stack cloud infrastructure intelligence platform combining **deterministic cloud engineering & cost mathematics** with **Canonical Infrastructure Resource Model (IRM)** persistence, multi-tenant RBAC governance, policy-guarded OpenTofu orchestration, provenance-tagged observability, and SQL-grounded AI operations advisory.
 
 ---
 
-## Tech Stack
+## Dual-Entry Product Architecture
 
-- **Frontend**: React 18, TypeScript, Vite 6, Tailwind CSS v4, Zustand, `@xyflow/react`, Recharts, Lucide Icons
-- **Backend (`backend/`)**: Java 17+, Spring Boot 3.4, Spring Security, Spring Data JPA, Flyway SQL Migrations, PostgreSQL / Embedded Persistent H2 (`MODE=PostgreSQL`), Bucket Rate Limiter
+1. **Journey A — Authenticated MEGHASTRA Enterprise Platform (`/auth/login` -> `/platform/*`)**
+   - Protected by `HS256` JWTs, rotating refresh-token families, scoped SHA-256 `mgh_live_...` API keys, 7-role RBAC (`SUPER_ADMIN`, `ORG_OWNER`, `ORG_ADMIN`, `CLOUD_ARCHITECT`, `DEVELOPER`, `FINANCE_MANAGER`, `VIEWER`), and strict `organization_id` tenant isolation across **38 platform modules**.
+2. **Journey B — Public Cloud Cost Calculator & Simulator (`/calculator`)**
+   - Frictionless pre-deployment evaluation without requiring login: 8-model cloud suitability matrix (`IaaS`, `PaaS`, `SaaS`, `Public`, `Private`, `Hybrid`, `Community`, `On-Premise`), 5-way TCO & break-even calculator, 5 interactive simulators, `SHA-256(X-Anonymous-Owner-Key)` scenario persistence, revocable share links (`/share/:shareToken`), markdown TCO export, and zero-data-loss transfer into a new enterprise workspace upon registration!
 
 ---
 
-## Running Locally
+## Technology Stack
+
+- **Backend (`backend/`)**: Java 17/21 · Spring Boot 3.4.3 · Spring Security · Spring Data JPA / Hibernate · Flyway SQL Migrations (`33` normalized tables in `V1` + `V2`) · PostgreSQL / Supabase PostgreSQL (with zero-config H2 PostgreSQL-mode local persistence).
+- **Frontend (`src/`)**: React 18 · TypeScript · Vite 6 · Tailwind CSS · Zustand (wired to `/api/v1/platform/bootstrap` & domain REST APIs) · XYFlow / React Flow · Recharts · Lucide Icons.
+- **Packaging**: Multi-stage `backend/Dockerfile` (`eclipse-temurin:21-jre-alpine`), `Dockerfile.frontend` (`nginx:1.27-alpine`), and `docker-compose.yml` (`postgres:16-alpine` + backend + frontend).
+
+---
+
+## Quick Start (Local Development)
 
 ### 1. Start the Spring Boot Backend (`http://localhost:8080`)
-```bash
-cd backend
-mvn test
-mvn spring-boot:run
+```powershell
+mvn -f backend/pom.xml spring-boot:run
 ```
 
 ### 2. Start the Frontend (`http://localhost:5173`)
-```bash
+```powershell
 npm install
-npm run dev
+npm run dev -- --host --port 5173
 ```
 
-### Fictional Demo Accounts (Password: `Demo@Meghastra2026!`)
-- `owner@abes-demo.meghastra.local` (`ORG_OWNER`)
-- `architect@abes-demo.meghastra.local` (`CLOUD_ARCHITECT`)
-- `admin@abes-demo.meghastra.local` (`ORG_ADMIN`)
-- `developer@abes-demo.meghastra.local` (`DEVELOPER`)
-- `finops@abes-demo.meghastra.local` (`FINANCE_MANAGER`)
-- `viewer@abes-demo.meghastra.local` (`VIEWER` — read-only)
+### 3. Fictional ABES Demonstration Accounts (`is_demo = true`)
+> *Note: The ABES organization seeded on startup is a strictly fictional demonstration dataset for academic/ERP cloud modeling and is not an official ABES system.*
+
+Password for all demo accounts: `Demo@Meghastra2026!`
+- **Org Owner**: `owner@abes-demo.meghastra.local`
+- **Cloud Architect**: `architect@abes-demo.meghastra.local`
+- **Finance Manager**: `finops@abes-demo.meghastra.local`
+- **Developer**: `developer@abes-demo.meghastra.local`
+- **Read-Only Viewer**: `viewer@abes-demo.meghastra.local`
+
+---
+
+## Engineering Documentation Index
+
+- [BACKEND_IMPLEMENTATION_AUDIT.md](BACKEND_IMPLEMENTATION_AUDIT.md) — Route-by-route repository audit & gap analysis.
+- [BACKEND_ARCHITECTURE.md](BACKEND_ARCHITECTURE.md) — Modular monolith & Canonical IRM architecture.
+- [BACKEND_IMPLEMENTATION_ROADMAP.md](BACKEND_IMPLEMENTATION_ROADMAP.md) — 12-phase engineering execution plan.
+- [API_CONTRACT.md](API_CONTRACT.md) — Versioned `/api/v1/*` & public REST contracts.
+- [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) — 33-table Flyway V1 + V2 PostgreSQL schema reference.
+- [SECURITY.md](SECURITY.md) — Auth, 7-role RBAC, tenant isolation, webhook HMAC, and AI guardrails.
+- [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) — Local, PostgreSQL/Supabase, and Docker Compose instructions.
+- [ENVIRONMENT_VARIABLES.md](ENVIRONMENT_VARIABLES.md) — Complete `.env.example` variable reference.
+- [INTEGRATION_STATUS.md](INTEGRATION_STATUS.md) — Honest feature-by-feature implementation & credential status matrix.
+- [TESTING_GUIDE.md](TESTING_GUIDE.md) — Unit, integration, security, and build verification guide.
