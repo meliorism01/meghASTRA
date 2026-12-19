@@ -108,6 +108,61 @@ export interface ArchitectureDefinition {
   resources: InfrastructureResource[];
 }
 
+export type EnterpriseRole =
+  | 'SUPER_ADMIN'
+  | 'ORG_OWNER'
+  | 'ORG_ADMIN'
+  | 'CLOUD_ARCHITECT'
+  | 'DEVELOPER'
+  | 'FINANCE_MANAGER'
+  | 'VIEWER';
+
+export interface EightModelComparisonEntry {
+  id:
+    | 'iaas'
+    | 'paas'
+    | 'saas'
+    | 'public-cloud'
+    | 'private-cloud'
+    | 'hybrid-cloud'
+    | 'community-cloud'
+    | 'on-premise';
+  name: string;
+  axis: 'Service Model' | 'Deployment Model';
+  estimatedMonthlyINR: number;
+  suitabilityScore: number;
+  controlLevel: 'Full OS & Kernel' | 'Managed Runtime' | 'Vendor Managed' | 'Dedicated Hardware';
+  elasticity: 'High Elastic' | 'Moderate Elastic' | 'Fixed Hardware' | 'Per-Seat';
+  bestFor: string;
+  rationale: string;
+  recommended: boolean;
+}
+
+export interface CapacityPlanningMonthPoint {
+  month: number;
+  label: string;
+  projectedUsers: number;
+  projectedPeakRps: number;
+  projectedStorageGB: number;
+  requiredInstances: number;
+  onDemandMonthlyINR: number;
+  reservedHybridMonthlyINR: number;
+  exceedsCurrentMaxInstances: boolean;
+  exceedsBudget: boolean;
+}
+
+export interface CapacityPlanningSummary {
+  horizonMonths: number;
+  monthlyGrowthPct: number;
+  saturationMonth: number | null;
+  budgetBreachMonth: number | null;
+  finalMonthUsers: number;
+  finalMonthPeakRps: number;
+  finalMonthInstances: number;
+  cumulativeReservedSavingsINR: number;
+  points: CapacityPlanningMonthPoint[];
+}
+
 export interface CostOptionBreakdown {
   id: 'iaas-ondemand' | 'iaas-reserved' | 'paas' | 'saas' | 'on-premise';
   label: string;
@@ -119,10 +174,14 @@ export interface CostOptionBreakdown {
   dataTransferMonthlyINR: number;
   licensingMonthlyINR: number;
   infrastructureMonthlyINR: number; // amortization + power/upkeep
+  amortizationMonthlyINR?: number;
+  maintenanceMonthlyINR?: number;
   upfrontInvestmentINR: number;
   totalMonthlyINR: number;
   provisionedCapacityRps: number;
   costPerUserINR: number;
+  costPerRequestINR?: number;
+  costPerMillionRequestsINR?: number;
   efficiencyScore: number; // 0-100 deterministic score
   recommended: boolean;
   notes: string;

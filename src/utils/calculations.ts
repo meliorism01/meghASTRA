@@ -11,9 +11,12 @@ import {
   AutoscalingHourStep,
   AutoscalingSimulationSummary,
   BreakEvenPointResult,
+  CapacityPlanningMonthPoint,
+  CapacityPlanningSummary,
   CloudProvider,
   CostOptionBreakdown,
   DeploymentModel,
+  EightModelComparisonEntry,
   InfrastructureResource,
   InstanceSizeTier,
   SavedScenario,
@@ -192,6 +195,15 @@ export function calculateCostComparison(workload: WorkloadConfig): CostOptionBre
 
   const { serviceModel: recModel } = determineArchitectureModels(workload);
 
+  const avgHourlyRps =
+    workload.hourlyTrafficRps.length > 0
+      ? workload.hourlyTrafficRps.reduce((s, r) => s + r, 0) / workload.hourlyTrafficRps.length
+      : peakRps * 0.45;
+  const monthlyTotalRequests = Math.max(
+    1,
+    avgHourlyRps * 3600 * ABES_RATE_CARD.HOURS_PER_MONTH
+  );
+
   const rawOptions: Omit<CostOptionBreakdown, 'efficiencyScore' | 'recommended'>[] = [
     {
       id: 'iaas-ondemand',
@@ -204,10 +216,14 @@ export function calculateCostComparison(workload: WorkloadConfig): CostOptionBre
       dataTransferMonthlyINR: Math.round(transferMonthly),
       licensingMonthlyINR: 0,
       infrastructureMonthlyINR: 0,
+      amortizationMonthlyINR: 0,
+      maintenanceMonthlyINR: 0,
       upfrontInvestmentINR: 0,
       totalMonthlyINR: Math.round(iaasOnDemandTotal),
       provisionedCapacityRps: iaasCapacityRps,
       costPerUserINR: Number((iaasOnDemandTotal / Math.max(1, workload.expectedUsers)).toFixed(2)),
+      costPerRequestINR: Number((iaasOnDemandTotal / monthlyTotalRequests).toFixed(7)),
+      costPerMillionRequestsINR: Number(((iaasOnDemandTotal * 1_000_000) / monthlyTotalRequests).toFixed(2)),
       notes: 'Pay-as-you-go hourly compute (720 hrs/mo). Zero lock-in; pairs with dynamic autoscaling.',
     },
     {
@@ -221,10 +237,14 @@ export function calculateCostComparison(workload: WorkloadConfig): CostOptionBre
       dataTransferMonthlyINR: Math.round(transferMonthly),
       licensingMonthlyINR: 0,
       infrastructureMonthlyINR: 0,
+      amortizationMonthlyINR: 0,
+      maintenanceMonthlyINR: 0,
       upfrontInvestmentINR: 0,
       totalMonthlyINR: Math.round(iaasReservedTotal),
       provisionedCapacityRps: iaasCapacityRps,
       costPerUserINR: Number((iaasReservedTotal / Math.max(1, workload.expectedUsers)).toFixed(2)),
+      costPerRequestINR: Number((iaasReservedTotal / monthlyTotalRequests).toFixed(7)),
+      costPerMillionRequestsINR: Number(((iaasReservedTotal * 1_000_000) / monthlyTotalRequests).toFixed(2)),
       notes: '40% deterministic commitment discount on steady baseline IaaS compute instances.',
     },
     {
@@ -238,10 +258,14 @@ export function calculateCostComparison(workload: WorkloadConfig): CostOptionBre
       dataTransferMonthlyINR: Math.round(transferMonthly),
       licensingMonthlyINR: 0,
       infrastructureMonthlyINR: 0,
+      amortizationMonthlyINR: 0,
+      maintenanceMonthlyINR: 0,
       upfrontInvestmentINR: 0,
       totalMonthlyINR: Math.round(paasTotal),
       provisionedCapacityRps: paasCapacityRps,
       costPerUserINR: Number((paasTotal / Math.max(1, workload.expectedUsers)).toFixed(2)),
+      costPerRequestINR: Number((paasTotal / monthlyTotalRequests).toFixed(7)),
+      costPerMillionRequestsINR: Number(((paasTotal * 1_000_000) / monthlyTotalRequests).toFixed(2)),
       notes: 'Managed runtime, automated SSL/TLS, zero OS patching overhead (₹6/hr × 720 hrs/unit).',
     },
     {
@@ -255,10 +279,14 @@ export function calculateCostComparison(workload: WorkloadConfig): CostOptionBre
       dataTransferMonthlyINR: 0,
       licensingMonthlyINR: Math.round(saasLicensing),
       infrastructureMonthlyINR: 0,
+      amortizationMonthlyINR: 0,
+      maintenanceMonthlyINR: 0,
       upfrontInvestmentINR: 0,
       totalMonthlyINR: Math.round(saasTotal),
       provisionedCapacityRps: Math.max(peakRps, 500),
       costPerUserINR: ABES_RATE_CARD.SAAS_PER_USER_MONTHLY_INR,
+      costPerRequestINR: Number((saasTotal / monthlyTotalRequests).toFixed(7)),
+      costPerMillionRequestsINR: Number(((saasTotal * 1_000_000) / monthlyTotalRequests).toFixed(2)),
       notes: workload.osControlRequired
         ? 'Ineligible for custom OS kernel control; shown for financial baseline comparison.'
         : 'All-inclusive per-seat SaaS licensing. Economical for small teams; costly at high user scale.',
@@ -274,10 +302,14 @@ export function calculateCostComparison(workload: WorkloadConfig): CostOptionBre
       dataTransferMonthlyINR: Math.round(transferMonthly),
       licensingMonthlyINR: 0,
       infrastructureMonthlyINR: Math.round(onPremInfraMonthly),
+      amortizationMonthlyINR: Math.round(onPremAmortizedMonthly),
+      maintenanceMonthlyINR: Math.round(onPremPowerUpkeep),
       upfrontInvestmentINR: onPremUpfront,
       totalMonthlyINR: Math.round(onPremTotal),
       provisionedCapacityRps: onPremCapacityRps,
       costPerUserINR: Number((onPremTotal / Math.max(1, workload.expectedUsers)).toFixed(2)),
+      costPerRequestINR: Number((onPremTotal / monthlyTotalRequests).toFixed(7)),
+      costPerMillionRequestsINR: Number(((onPremTotal * 1_000_000) / monthlyTotalRequests).toFixed(2)),
       notes: `₹2,40,000 upfront/server amortized over 36 months (${formatINR(onPremAmortizedMonthly)}/mo) + ${formatINR(onPremPowerUpkeep)}/mo power & upkeep.`,
     },
   ];
@@ -942,7 +974,7 @@ export function decodeScenarioSharePayload(token: string): Partial<SavedScenario
     }
     return {
       name: String(parsed.n || 'Shared Scenario'),
-      description: String(parsed.d || 'Imported via shareable CloudWise scenario URL'),
+      description: String(parsed.d || 'Imported via shareable MEGHASTRA scenario URL'),
       workload: parsed.w as WorkloadConfig,
       recommendedModel: parsed.sm as ServiceModel,
       deploymentModel: parsed.dm as DeploymentModel,
@@ -950,4 +982,223 @@ export function decodeScenarioSharePayload(token: string): Partial<SavedScenario
   } catch {
     return null;
   }
+}
+
+/**
+ * 8-Way Cloud Service & Deployment Model Comparison Engine
+ * Compares IaaS, PaaS, SaaS, Public Cloud, Private Cloud, Hybrid Cloud, Community Cloud, and On-Premise
+ */
+export function compareAllEightModels(
+  workload: WorkloadConfig,
+  costs: CostOptionBreakdown[]
+): EightModelComparisonEntry[] {
+  const { serviceModel, deploymentModel } = determineArchitectureModels(workload);
+  const iaasRes = costs.find((c) => c.id === 'iaas-reserved') ?? costs[0];
+  const paas = costs.find((c) => c.id === 'paas') ?? costs[0];
+  const saas = costs.find((c) => c.id === 'saas') ?? costs[0];
+  const onPrem = costs.find((c) => c.id === 'on-premise') ?? costs[0];
+
+  const baseCloud = serviceModel === 'IaaS' ? iaasRes.totalMonthlyINR : paas.totalMonthlyINR;
+
+  return [
+    {
+      id: 'iaas',
+      name: 'IaaS (Infrastructure as a Service)',
+      axis: 'Service Model',
+      estimatedMonthlyINR: iaasRes.totalMonthlyINR,
+      suitabilityScore: serviceModel === 'IaaS' ? 96 : workload.osControlRequired ? 94 : 81,
+      controlLevel: 'Full OS & Kernel',
+      elasticity: 'High Elastic',
+      bestFor: 'Custom OS tuning, Docker/K8s clusters, high RPS (>700 RPS), GPU & VPC workloads',
+      rationale: workload.osControlRequired
+        ? 'Selected because OS-level kernel/runtime control is required.'
+        : 'Provides maximum compute flexibility and 40% Reserved baseline savings.',
+      recommended: serviceModel === 'IaaS',
+    },
+    {
+      id: 'paas',
+      name: 'PaaS (Platform as a Service)',
+      axis: 'Service Model',
+      estimatedMonthlyINR: paas.totalMonthlyINR,
+      suitabilityScore: serviceModel === 'PaaS' ? 95 : workload.osControlRequired ? 48 : 86,
+      controlLevel: 'Managed Runtime',
+      elasticity: 'High Elastic',
+      bestFor: 'Web portals, College ERPs, SaaS backends, and teams prioritizing zero-ops velocity',
+      rationale: workload.osControlRequired
+        ? 'Not ideal when custom OS/kernel access is mandated.'
+        : 'Eliminates OS patching and load-balancer boilerplate at ₹6/hr per managed unit.',
+      recommended: serviceModel === 'PaaS',
+    },
+    {
+      id: 'saas',
+      name: 'SaaS (Software as a Service)',
+      axis: 'Service Model',
+      estimatedMonthlyINR: saas.totalMonthlyINR,
+      suitabilityScore: serviceModel === 'SaaS' ? 94 : workload.expectedUsers > 500 ? 28 : 68,
+      controlLevel: 'Vendor Managed',
+      elasticity: 'Per-Seat',
+      bestFor: 'Small organizations (≤ 180 users) using standardized turnkey workflows',
+      rationale:
+        workload.expectedUsers > 250
+          ? `Per-seat pricing (₹150 × ${workload.expectedUsers.toLocaleString('en-IN')} users) exceeds self-hosted PaaS/IaaS.`
+          : 'Zero infrastructure management and instant onboarding for compact teams.',
+      recommended: serviceModel === 'SaaS',
+    },
+    {
+      id: 'public-cloud',
+      name: 'Public Cloud',
+      axis: 'Deployment Model',
+      estimatedMonthlyINR: baseCloud,
+      suitabilityScore: deploymentModel === 'Public Cloud' ? 95 : 84,
+      controlLevel: 'Managed Runtime',
+      elasticity: 'High Elastic',
+      bestFor: 'Elastic consumer apps, startups, e-commerce flash sales, and multi-AZ availability',
+      rationale:
+        'Zero upfront hardware CapEx with instant horizontal autoscaling across availability zones.',
+      recommended: deploymentModel === 'Public Cloud',
+    },
+    {
+      id: 'private-cloud',
+      name: 'Private Cloud',
+      axis: 'Deployment Model',
+      estimatedMonthlyINR: Math.round(baseCloud * 1.38),
+      suitabilityScore: deploymentModel === 'Private Cloud' ? 93 : workload.strictDataResidency ? 78 : 56,
+      controlLevel: 'Full OS & Kernel',
+      elasticity: 'Moderate Elastic',
+      bestFor: 'Single-tenant regulated banking, defense, and strict isolation mandates',
+      rationale:
+        'Dedicated single-tenant isolation (+38% dedicated cluster overhead vs multi-tenant public cloud).',
+      recommended: deploymentModel === 'Private Cloud',
+    },
+    {
+      id: 'hybrid-cloud',
+      name: 'Hybrid Cloud',
+      axis: 'Deployment Model',
+      estimatedMonthlyINR: Math.round(baseCloud * 0.65 + onPrem.totalMonthlyINR * 0.45),
+      suitabilityScore: deploymentModel === 'Hybrid Cloud' ? 95 : workload.strictDataResidency ? 88 : 72,
+      controlLevel: 'Full OS & Kernel',
+      elasticity: 'High Elastic',
+      bestFor: 'Sovereign PII databases on private nodes + elastic stateless burst on public cloud',
+      rationale:
+        'Keeps sensitive data resident locally while bursting peak diurnal RPS into public cloud compute.',
+      recommended: deploymentModel === 'Hybrid Cloud',
+    },
+    {
+      id: 'community-cloud',
+      name: 'Community Cloud',
+      axis: 'Deployment Model',
+      estimatedMonthlyINR: Math.round(baseCloud * 1.08),
+      suitabilityScore:
+        deploymentModel === 'Community Cloud' ? 94 : workload.appCategory === 'Education' ? 89 : 64,
+      controlLevel: 'Managed Runtime',
+      elasticity: 'Moderate Elastic',
+      bestFor: 'Universities, academic ERPs, healthcare consortia, and shared regulatory sectors',
+      rationale:
+        'Shares sovereign compliance controls and audit frameworks across peer institutions.',
+      recommended: deploymentModel === 'Community Cloud',
+    },
+    {
+      id: 'on-premise',
+      name: 'On-Premise Infrastructure',
+      axis: 'Deployment Model',
+      estimatedMonthlyINR: onPrem.totalMonthlyINR,
+      suitabilityScore: !workload.strictDataResidency ? 52 : 74,
+      controlLevel: 'Dedicated Hardware',
+      elasticity: 'Fixed Hardware',
+      bestFor: 'Steady 24×7 predictable workloads with multi-year capital horizons (>36 months)',
+      rationale: `Requires ${formatINR(onPrem.upfrontInvestmentINR)} upfront CapEx (36-month amortization + ₹3,000/server/mo upkeep); cannot autoscale beyond physical rack limits.`,
+      recommended: false,
+    },
+  ];
+}
+
+/**
+ * Deterministic Multi-Month Capacity Planning Simulator (5th Simulator Tool)
+ */
+export function runCapacityPlanningSimulation(
+  workload: WorkloadConfig,
+  monthlyGrowthPct: number,
+  horizonMonths: number,
+  policy: ScalingPolicyConfig
+): CapacityPlanningSummary {
+  const spec = INSTANCE_SPECS[policy.instanceTier];
+  const safePerNodeRps = Math.max(
+    1,
+    spec.capacityRps * (policy.targetUtilizationPct / 100)
+  );
+  const basePeakRps = Math.max(workload.peakRps, ...workload.hourlyTrafficRps, 10);
+  const growthFactor = 1 + monthlyGrowthPct / 100;
+
+  const points: CapacityPlanningMonthPoint[] = [];
+  let saturationMonth: number | null = null;
+  let budgetBreachMonth: number | null = null;
+  let cumulativeReservedSavingsINR = 0;
+
+  for (let m = 1; m <= horizonMonths; m++) {
+    const mult = Math.pow(growthFactor, m - 1);
+    const projectedUsers = Math.round(workload.expectedUsers * mult);
+    const projectedPeakRps = Math.round(basePeakRps * mult);
+    const projectedStorageGB = Math.round(workload.storageGB * Math.pow(1 + monthlyGrowthPct / 180, m - 1));
+    const projectedTransferGB = Math.round(workload.monthlyDataTransferGB * mult);
+
+    const requiredInstances = Math.max(
+      policy.minInstances,
+      Math.ceil(projectedPeakRps / safePerNodeRps)
+    );
+    const exceedsCurrentMaxInstances = requiredInstances > policy.maxInstances;
+    if (exceedsCurrentMaxInstances && saturationMonth === null) {
+      saturationMonth = m;
+    }
+
+    const storageAndTransfer =
+      projectedStorageGB * ABES_RATE_CARD.STORAGE_PER_GB_MONTHLY_INR +
+      projectedTransferGB * ABES_RATE_CARD.DATA_TRANSFER_PER_GB_INR;
+
+    const onDemandCompute =
+      requiredInstances * spec.hourlyRateINR * ABES_RATE_CARD.HOURS_PER_MONTH;
+    // Hybrid FinOps strategy: 60% steady baseline on 40%-discounted Reserved + 40% elastic On-Demand
+    const reservedNodes = Math.max(1, Math.floor(requiredInstances * 0.65));
+    const burstNodes = Math.max(0, requiredInstances - reservedNodes);
+    const reservedHybridCompute =
+      reservedNodes *
+        spec.hourlyRateINR *
+        (1 - ABES_RATE_CARD.RESERVED_IAAS_DISCOUNT) *
+        ABES_RATE_CARD.HOURS_PER_MONTH +
+      burstNodes * spec.hourlyRateINR * ABES_RATE_CARD.HOURS_PER_MONTH * 0.55;
+
+    const onDemandMonthlyINR = Math.round(onDemandCompute + storageAndTransfer);
+    const reservedHybridMonthlyINR = Math.round(reservedHybridCompute + storageAndTransfer);
+
+    if (reservedHybridMonthlyINR > workload.monthlyBudgetINR && budgetBreachMonth === null) {
+      budgetBreachMonth = m;
+    }
+
+    cumulativeReservedSavingsINR += Math.max(0, onDemandMonthlyINR - reservedHybridMonthlyINR);
+
+    points.push({
+      month: m,
+      label: `M${m}`,
+      projectedUsers,
+      projectedPeakRps,
+      projectedStorageGB,
+      requiredInstances,
+      onDemandMonthlyINR,
+      reservedHybridMonthlyINR,
+      exceedsCurrentMaxInstances,
+      exceedsBudget: reservedHybridMonthlyINR > workload.monthlyBudgetINR,
+    });
+  }
+
+  const last = points[points.length - 1];
+  return {
+    horizonMonths,
+    monthlyGrowthPct,
+    saturationMonth,
+    budgetBreachMonth,
+    finalMonthUsers: last?.projectedUsers ?? workload.expectedUsers,
+    finalMonthPeakRps: last?.projectedPeakRps ?? basePeakRps,
+    finalMonthInstances: last?.requiredInstances ?? policy.minInstances,
+    cumulativeReservedSavingsINR,
+    points,
+  };
 }
