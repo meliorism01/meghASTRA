@@ -63,3 +63,4 @@ Password for all demo accounts: `Demo@Meghastra2026!`
 - [INTEGRATION_STATUS.md](INTEGRATION_STATUS.md) — Honest feature-by-feature implementation & credential status matrix.
 - [TESTING_GUIDE.md](TESTING_GUIDE.md) — Unit, integration, security, and build verification guide.
 - [WEBSITE_INTELLIGENCE_GUIDE.md](WEBSITE_INTELLIGENCE_GUIDE.md) — Complete 19-section Website Intelligence Engine architecture, Qwen hardware preflight, SSRF guard, normalized evidence, adaptive questionnaire, and 20-section PDF report guide.
+- [WEBSITE_INTELLIGENCE_E2E_AUDIT.md](WEBSITE_INTELLIGENCE_E2E_AUDIT.md) — End-to-end functionality audit, 5-website live verification (including `erp.abes.ac.in`), Qwen GPU inference logs, Reverse Canonical IRM, 3Y/5Y TCO, stress simulations, and `/calculator` integration report.
