@@ -1,0 +1,307 @@
+@import "tailwindcss";
+@import "@xyflow/react/dist/style.css";
+
+/* Exact Reference Fonts Extracted from Undertone Template */
+@font-face {
+  font-family: "Hanken Grotesk";
+  src: url("/fonts/HankenGrotesk-Latin.woff2") format("woff2");
+  font-weight: 400 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("/fonts/InstrumentSerif-Italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/JetBrainsMono-Regular.woff2") format("woff2");
+  font-weight: 400 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/Inter-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/Inter-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* Exact CSS Tokens from Reference Screenshots (easy-goblin-287026.framer.app) */
+  --ut-sky-midnight: #030a1f;
+  --ut-sky-navy: #0a1f4d;
+  --ut-cobalt: #2459c9;
+  --ut-sky-blue: #7db8ff;
+  --ut-ice-glow: #d8f4ff;
+  --ut-cyan: #5ad1ff;
+
+  --ut-obsidian: #0b0c14;
+  --ut-charcoal: #171927;
+  --ut-ink-primary: #0a2540;
+  --ut-ink-secondary: #425466;
+  --ut-ink-muted: #5c6b80;
+  --ut-ink-subtle: #a9b4c4;
+
+  --ut-canvas: #f6f9fc;
+  --ut-well: #eef2f7;
+  --ut-white: #ffffff;
+  --ut-hairline: #e3e8ee;
+  --ut-border-strong: #d1d9e2;
+
+  --ut-pill-bg: #eaf4ff;
+  --ut-pill-border: #cfe8ff;
+  --ut-mint: #6cf2c2;
+  --ut-mint-soft: #d3f6ee;
+  --ut-coral: #ff8a6b;
+  --ut-gold: #ffd66b;
+  --ut-violet: #8f7bff;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background-color: var(--ut-canvas);
+    color: var(--ut-ink-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: "Hanken Grotesk", "Inter", sans-serif;
+    letter-spacing: -0.03em;
+    color: var(--ut-ink-primary);
+  }
+
+  .font-serif-italic {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-style: italic;
+    font-weight: 400;
+    letter-spacing: -0.01em;
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  input:not([type="checkbox"]):not([type="range"]):not([type="radio"]),
+  select,
+  textarea {
+    background-color: #ffffff;
+    border-color: var(--ut-hairline);
+    color: var(--ut-ink-primary);
+    transition: border-color 140ms ease, box-shadow 140ms ease;
+  }
+
+  input:not([type="checkbox"]):not([type="range"]):not([type="radio"]):focus,
+  select:focus,
+  textarea:focus {
+    outline: none;
+    border-color: var(--ut-cobalt);
+    box-shadow: 0 0 0 3px rgba(36, 89, 201, 0.12);
+  }
+
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Exact Undertone Sky Hero Gradient (Screenshots 5 & 6) */
+.ut-hero-sky {
+  background: linear-gradient(
+    180deg,
+    #030a1f 0%,
+    #0a1f4d 42%,
+    #2459c9 78%,
+    #7db8ff 94%,
+    #d8f4ff 100%
+  );
+}
+
+.ut-horizon-glow {
+  background: radial-gradient(
+    55% 100% at 50% 100%,
+    rgba(216, 244, 255, 0.85) 0%,
+    rgba(125, 184, 255, 0.4) 38%,
+    rgba(125, 184, 255, 0) 100%
+  );
+}
+
+/* Deep Midnight Starfield Card (Screenshot 2) */
+.ut-dark-cosmos {
+  background: linear-gradient(160deg, #0b2255 0%, #071231 55%, #050b1f 100%);
+  border: 1px solid rgba(125, 184, 255, 0.18);
+  box-shadow: 0 20px 50px -16px rgba(3, 10, 31, 0.45);
+}
+
+/* Deep Obsidian Terminal Card (Screenshot 1 Right Card) */
+.ut-obsidian-card {
+  background-color: #0b0c14;
+  border: 1px solid #1e2235;
+  border-radius: 20px;
+  color: #ffffff;
+  box-shadow: 0 16px 36px -12px rgba(10, 37, 64, 0.22);
+}
+
+/* Clean White & Bento Shell Cards (Screenshots 1, 4, 5) */
+.cw-card {
+  background-color: #ffffff;
+  border: 1px solid var(--ut-hairline);
+  border-radius: 20px;
+  box-shadow:
+    0 1px 2px rgba(10, 37, 64, 0.03),
+    0 8px 24px -8px rgba(10, 37, 64, 0.05);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.cw-card-interactive:hover {
+  border-color: #b8c7dc;
+  box-shadow:
+    0 2px 6px rgba(10, 37, 64, 0.05),
+    0 14px 30px -10px rgba(36, 89, 201, 0.09);
+}
+
+.cw-bento-shell {
+  background-color: #f6f9fc;
+  border: 1px solid var(--ut-hairline);
+  border-radius: 22px;
+}
+
+.cw-surface-subtle {
+  background-color: #f6f9fc;
+  border: 1px solid var(--ut-hairline);
+  border-radius: 14px;
+}
+
+/* Signature Solid Obsidian Pill CTA ("Start free" / Active Tab in Screenshots 1-5) */
+.cw-btn-primary {
+  background-color: #0b0c14;
+  color: #ffffff;
+  border: 1px solid #0b0c14;
+  border-radius: 9999px;
+  box-shadow: 0 2px 8px rgba(11, 12, 20, 0.16);
+  transition: background-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+}
+
+.cw-btn-primary:hover:not(:disabled) {
+  background-color: #191d2e;
+  border-color: #191d2e;
+  box-shadow: 0 4px 12px rgba(11, 12, 20, 0.22);
+}
+
+.cw-btn-cobalt {
+  background-color: #2459c9;
+  color: #ffffff;
+  border: 1px solid #1e4eb4;
+  border-radius: 9999px;
+  box-shadow: 0 4px 14px rgba(36, 89, 201, 0.28);
+  transition: all 150ms ease;
+}
+
+.cw-btn-cobalt:hover:not(:disabled) {
+  background-color: #1d4db5;
+}
+
+.cw-btn-secondary {
+  background-color: #ffffff;
+  color: #0a2540;
+  border: 1px solid var(--ut-border-strong);
+  border-radius: 9999px;
+  box-shadow: 0 1px 2px rgba(10, 37, 64, 0.04);
+  transition: all 150ms ease;
+}
+
+.cw-btn-secondary:hover:not(:disabled) {
+  background-color: #f6f9fc;
+  border-color: #a9b4c4;
+}
+
+/* Floating Pill Navigation Bar (Screenshots 1-6) */
+.ut-nav-pill-light {
+  background-color: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--ut-hairline);
+  border-radius: 9999px;
+  box-shadow:
+    0 1px 2px rgba(10, 37, 64, 0.04),
+    0 10px 28px -8px rgba(10, 37, 64, 0.07);
+}
+
+.ut-nav-pill-dark {
+  background-color: rgba(255, 255, 255, 0.09);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 9999px;
+  box-shadow: 0 4px 20px rgba(3, 10, 31, 0.25);
+}
+
+/* Custom sleek scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cfd8e3;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* React Flow Dark Starfield & Blueprint Controls */
+.react-flow__attribution {
+  display: none;
+}
+.react-flow__controls {
+  border: 1px solid rgba(125, 184, 255, 0.24) !important;
+  border-radius: 14px !important;
+  overflow: hidden;
+  background: rgba(11, 20, 48, 0.88) !important;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 24px rgba(3, 10, 31, 0.4) !important;
+}
+.react-flow__controls-button {
+  border-bottom: 1px solid rgba(125, 184, 255, 0.14) !important;
+  background: transparent !important;
+  color: #cfe8ff !important;
+  fill: #cfe8ff !important;
+}
+.react-flow__controls-button:hover {
+  background: rgba(36, 89, 201, 0.35) !important;
+  color: #ffffff !important;
+}
+.react-flow__minimap {
+  border: 1px solid rgba(125, 184, 255, 0.24) !important;
+  border-radius: 14px !important;
+  overflow: hidden;
+  background: rgba(7, 18, 49, 0.9) !important;
+}
+.react-flow__edge-textbg {
+  fill: #0b1636 !important;
+  rx: 6px;
+  ry: 6px;
+}
