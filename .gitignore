@@ -1,0 +1,24 @@
+# Dependencies & Build Artifacts
+node_modules/
+dist/
+dist-ssr/
+*.tsbuildinfo
+
+# Spring Boot Backend Build & Local Runtime Database
+backend/target/
+backend/data/
+*.mv.db
+*.trace.db
+*.log
+
+# Secrets & Local Environment Overrides (never commit secrets)
+.env
+.env.*
+!.env.example
+*.local
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
