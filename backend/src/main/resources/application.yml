@@ -19,7 +19,34 @@ spring:
     enabled: true
     locations: classpath:db/migration
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    prometheus:
+      access: unrestricted
+  metrics:
+    tags:
+      application: meghastra-backend
+  tracing:
+    sampling:
+      probability: 1.0
+
 meghastra:
+  simulation:
+    k6-binary-path: ${MEGHASTRA_K6_BINARY:C:/Users/MANIK MEHRA/.meghastra-models/tools/k6/k6.exe}
+    prometheus-url: ${MEGHASTRA_PROMETHEUS_URL:http://127.0.0.1:9090}
+    worker-dir: ${MEGHASTRA_SIM_WORKER_DIR:C:/Users/MANIK MEHRA/.meghastra-models/sim-workers}
+    max-concurrent-jobs: ${MEGHASTRA_SIM_MAX_CONCURRENT_JOBS:2}
+    public-max-vus: ${MEGHASTRA_SIM_PUBLIC_MAX_VUS:15}
+    public-max-rps: ${MEGHASTRA_SIM_PUBLIC_MAX_RPS:60}
+    public-max-duration-sec: ${MEGHASTRA_SIM_PUBLIC_MAX_DURATION_SEC:20}
+    org-max-vus: ${MEGHASTRA_SIM_ORG_MAX_VUS:100}
+    org-max-rps: ${MEGHASTRA_SIM_ORG_MAX_RPS:400}
+    org-max-duration-sec: ${MEGHASTRA_SIM_ORG_MAX_DURATION_SEC:90}
+    retention-days: ${MEGHASTRA_SIM_RETENTION_DAYS:30}
   security:
     jwt-secret: ${MEGHASTRA_JWT_SECRET:meghastra-dev-hmac-sha256-signing-secret-key-2026-deterministic-platform}
     access-token-ttl-seconds: ${MEGHASTRA_ACCESS_TTL_SEC:1800}
