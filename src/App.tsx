@@ -55,6 +55,7 @@ import { FailureAnalysisPage } from '@/pages/devops/FailureAnalysisPage';
 import { AiModelDeploymentPage } from '@/pages/devops/AiModelDeploymentPage';
 
 import { AiOperationsAssistantPage } from '@/pages/intelligence/AiOperationsAssistantPage';
+import { WebsiteIntelligencePage } from '@/pages/intelligence/WebsiteIntelligencePage';
 import { RecommendationsHubPage } from '@/pages/intelligence/RecommendationsHubPage';
 import { AuditLogsPage } from '@/pages/intelligence/AuditLogsPage';
 
@@ -74,6 +75,10 @@ export function App() {
              ================================================================= */}
           <Route path="/" element={<LandingPage />} />
           <Route path="/calculator" element={<PublicCalculatorPage />} />
+          <Route
+            path="/website-intelligence"
+            element={<WebsiteIntelligencePage standalonePublic />}
+          />
           <Route path="/share/:shareToken" element={<SharedScenarioViewPage />} />
 
           {/* =================================================================
@@ -175,6 +180,14 @@ export function App() {
               <Route path="/platform/devops/ai-models" element={<AiModelDeploymentPage />} />
 
               {/* AI Intelligence */}
+              <Route
+                path="/platform/intelligence/website-audit"
+                element={<WebsiteIntelligencePage />}
+              />
+              <Route
+                path="/platform/intelligence/website-audit/:auditId"
+                element={<WebsiteIntelligencePage />}
+              />
               <Route
                 path="/platform/intelligence/assistant"
                 element={<AiOperationsAssistantPage />}

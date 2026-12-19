@@ -17,6 +17,7 @@ import {
   FolderKanban,
   Gauge,
   GitBranch,
+  Globe,
   HeartPulse,
   Layers,
   LayoutDashboard,
@@ -283,6 +284,21 @@ export const SIDEBAR_NAVIGATION: NavGroupConfig[] = [
     id: 'intelligence',
     title: 'AI Intelligence',
     items: [
+      {
+        label: 'Website Intelligence',
+        path: '/platform/intelligence/website-audit',
+        icon: Globe,
+        keywords: [
+          'crawler',
+          'website audit',
+          'qwen',
+          'url',
+          'questionnaire',
+          'pdf report',
+          'dns',
+          'tls',
+        ],
+      },
       {
         label: 'AI Operations Assistant',
         path: '/platform/intelligence/assistant',

@@ -29,6 +29,7 @@ import { TemplateBackground } from '@/components/layout/TemplateBackground';
 import { decodeScenarioSharePayload } from '@/utils/calculations';
 
 const PILL_SHORTCUTS = [
+  { label: 'Web Audit', path: '/platform/intelligence/website-audit' },
   { label: 'Design', path: '/platform/design/workload' },
   { label: 'Architecture', path: '/platform/design/architecture' },
   { label: 'Simulate', path: '/platform/simulate/autoscaling' },

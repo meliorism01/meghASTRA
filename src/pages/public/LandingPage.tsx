@@ -132,6 +132,13 @@ export function LandingPage() {
 
           <div className="flex items-center gap-2 shrink-0">
             <button
+              onClick={() => navigate('/website-intelligence')}
+              className="hidden md:inline-flex cw-btn-secondary px-3.5 py-1.5 text-xs font-semibold items-center gap-1.5"
+            >
+              <Globe className="w-3.5 h-3.5 text-[#2459C9]" />
+              Website Audit
+            </button>
+            <button
               onClick={() => navigate('/calculator')}
               className="hidden sm:inline-flex cw-btn-secondary px-4 py-1.5 text-xs font-semibold items-center gap-1.5"
             >
@@ -453,6 +460,42 @@ export function LandingPage() {
                   </p>
                 </div>
               </div>
+            </div>
+
+            {/* Website Intelligence Engine Strip */}
+            <div className="mt-6 cw-card rounded-2xl p-4 sm:p-5 border border-[#DCE6F5] bg-[#F8FBFF] flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#EAF4FF] border border-[#CFE8FF] flex items-center justify-center shrink-0 text-[#2459C9]">
+                  <Globe className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-semibold font-display text-[#0A2540]">
+                      Website Intelligence Engine
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-[#EAF4FF] border border-[#CFE8FF] text-[10px] font-mono font-semibold text-[#2459C9]">
+                      NEW · CRAWLER + LOCAL QWEN AI + 20-SECTION PDF
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#425466] mt-1 leading-relaxed">
+                    Have a live URL? Run a passive SSRF-protected website audit (DNS, TLS, stack fingerprinting, socket TTFB), answer an adaptive questionnaire, and export a 20-section Website Intelligence Report PDF.
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() =>
+                  navigate(
+                    isAuthenticated
+                      ? '/platform/intelligence/website-audit'
+                      : '/website-intelligence'
+                  )
+                }
+                className="cw-btn-secondary px-4 py-2.5 text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[#2459C9]" />
+                <span>Audit a Website URL</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
             </div>
           </section>
 
