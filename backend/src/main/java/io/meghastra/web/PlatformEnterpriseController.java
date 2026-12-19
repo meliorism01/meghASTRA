@@ -324,47 +324,7 @@ public class PlatformEnterpriseController {
         "timestamp", Instant.now().toString());
   }
 
-  @SuppressWarnings("unchecked")
-  @PostMapping("/ai/v1/chat")
-  public Map<String, Object> aiChat(
-      @AuthenticationPrincipal AuthenticatedPrincipal principal,
-      @RequestBody Map<String, Object> body) {
-    requirePrincipal(principal);
-    String prompt = String.valueOf(body.getOrDefault("prompt", ""));
-    Map<String, Object> wl =
-        body.get("workload") instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of();
-    Map<String, Object> calc = engineService.calculateEstimate(wl);
-
-    String summary =
-        "MEGHASTRA Backend Advisory Synthesis for "
-            + calc.get("applicationName")
-            + " (Tenant: "
-            + principal.organizationId()
-            + "):";
-
-    List<Map<String, String>> blocks =
-        List.of(
-            Map.of(
-                "source", "connected-api",
-                "heading", "Verified Backend Deterministic TCO (" + calc.get("pricingSource") + ")",
-                "body",
-                    "Recommended "
-                        + calc.get("recommendedServiceModel")
-                        + " on "
-                        + calc.get("recommendedDeploymentModel")
-                        + " at INR "
-                        + calc.get("estimatedMonthlyCostINR")
-                        + "/mo (INR "
-                        + calc.get("costPerUserINR")
-                        + "/user)."),
-            Map.of(
-                "source", "ai-advisory",
-                "heading", "Operational Guidance for Query: \"" + prompt + "\"",
-                "body",
-                    "Pre-warm +1 compute node 60 minutes prior to diurnal traffic spikes to offset VM boot latency, and convert steady 24x7 baseline capacity to 40%-discounted Reserved IaaS."));
-
-    return Map.of("summary", summary, "blocks", blocks);
-  }
+  // Note: /ai/v1/chat is served by DevOpsAiAndBootstrapController with full SQL context & ai_requests tracking.
 
   private ScenarioEntity requireOrgScenario(AuthenticatedPrincipal principal, String id) {
     requirePrincipal(principal);
