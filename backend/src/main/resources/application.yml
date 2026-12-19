@@ -1,0 +1,27 @@
+server:
+  port: ${PORT:8080}
+
+spring:
+  application:
+    name: meghastra-backend
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:h2:file:./data/meghastra;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;AUTO_SERVER=TRUE}
+    username: ${SPRING_DATASOURCE_USERNAME:sa}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+meghastra:
+  security:
+    jwt-secret: ${MEGHASTRA_JWT_SECRET:meghastra-dev-hmac-sha256-signing-secret-key-2026-deterministic-platform}
+    access-token-ttl-seconds: ${MEGHASTRA_ACCESS_TTL_SEC:1800}
+    refresh-token-ttl-seconds: ${MEGHASTRA_REFRESH_TTL_SEC:604800}
+    public-rate-limit-per-minute: ${MEGHASTRA_PUBLIC_RATE_LIMIT:120}
