@@ -48,6 +48,7 @@ public class AuthService {
   private final AuditLogRepository auditRepo;
   private final PasswordEncoder passwordEncoder;
   private final CryptoTokenService tokenService;
+  private final CanonicalIrmService irmService;
 
   public AuthService(
       UserAccountRepository userRepo,
@@ -61,7 +62,8 @@ public class AuthService {
       ScenarioRepository scenarioRepo,
       AuditLogRepository auditRepo,
       PasswordEncoder passwordEncoder,
-      CryptoTokenService tokenService) {
+      CryptoTokenService tokenService,
+      CanonicalIrmService irmService) {
     this.userRepo = userRepo;
     this.orgRepo = orgRepo;
     this.deptRepo = deptRepo;
@@ -74,6 +76,7 @@ public class AuthService {
     this.auditRepo = auditRepo;
     this.passwordEncoder = passwordEncoder;
     this.tokenService = tokenService;
+    this.irmService = irmService;
   }
 
   @Transactional
@@ -121,19 +124,21 @@ public class AuthService {
             wsId, orgId, "Primary Cloud Workspace", "primary-cloud", "Production", "Strict Org + Workspace RLS");
     workspaceRepo.save(ws);
 
-    projectRepo.save(
-        new ProjectEntity(
-            projId,
-            orgId,
-            wsId,
-            "Primary Cloud Application",
-            "primary-cloud-app",
-            "Production",
-            "ap-south-1 (Mumbai)",
-            60_000L,
-            20_560L,
-            10,
-            "Default enterprise project initialized on tenant registration."));
+    ProjectEntity defaultProject =
+        projectRepo.save(
+            new ProjectEntity(
+                projId,
+                orgId,
+                wsId,
+                "Primary Cloud Application",
+                "primary-cloud-app",
+                "Production",
+                "ap-south-1 (Mumbai)",
+                60_000L,
+                20_560L,
+                10,
+                "Default enterprise project initialized on tenant registration."));
+    irmService.ensureProjectIrm(defaultProject, cleanEmail);
 
     deptRepo.save(
         new DepartmentEntity(

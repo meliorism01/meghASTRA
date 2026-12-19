@@ -17,6 +17,7 @@ import io.meghastra.repository.UserSessionRepository;
 import io.meghastra.repository.WorkspaceRepository;
 import io.meghastra.security.AuthenticatedPrincipal;
 import io.meghastra.security.CryptoTokenService;
+import io.meghastra.service.CanonicalIrmService;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -45,6 +46,7 @@ public class IdentityAndProjectController {
   private final WorkspaceRepository workspaceRepo;
   private final AuditLogRepository auditRepo;
   private final CryptoTokenService tokenService;
+  private final CanonicalIrmService irmService;
 
   public IdentityAndProjectController(
       UserAccountRepository userRepo,
@@ -54,7 +56,8 @@ public class IdentityAndProjectController {
       ProjectRepository projectRepo,
       WorkspaceRepository workspaceRepo,
       AuditLogRepository auditRepo,
-      CryptoTokenService tokenService) {
+      CryptoTokenService tokenService,
+      CanonicalIrmService irmService) {
     this.userRepo = userRepo;
     this.invitationRepo = invitationRepo;
     this.apiKeyRepo = apiKeyRepo;
@@ -63,6 +66,7 @@ public class IdentityAndProjectController {
     this.workspaceRepo = workspaceRepo;
     this.auditRepo = auditRepo;
     this.tokenService = tokenService;
+    this.irmService = irmService;
   }
 
   @GetMapping("/api/v1/users/members")
@@ -299,6 +303,7 @@ public class IdentityAndProjectController {
             0,
             desc);
     projectRepo.save(project);
+    irmService.ensureProjectIrm(project, principal.email());
 
     audit(principal, "Organization", "Created project: " + name + " (" + env + ")", project.getId(), "Success");
     return project;
@@ -331,6 +336,7 @@ public class IdentityAndProjectController {
     }
     project.setUpdatedAt(Instant.now());
     projectRepo.save(project);
+    irmService.ensureProjectIrm(project, principal.email());
     audit(principal, "Organization", "Updated project configuration: " + project.getName(), project.getId(), "Success");
     return project;
   }
@@ -347,6 +353,7 @@ public class IdentityAndProjectController {
     project.setArchived(true);
     project.setUpdatedAt(Instant.now());
     projectRepo.save(project);
+    irmService.ensureProjectIrm(project, principal.email());
     audit(principal, "Organization", "Archived project: " + project.getName(), project.getId(), "Success");
     return Map.of("archived", true, "id", project.getId());
   }
