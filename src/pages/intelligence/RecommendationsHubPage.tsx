@@ -26,7 +26,7 @@ export function RecommendationsHubPage() {
     <div className="space-y-6">
       <PageHeader
         section="Intelligence · Unified Advisory Feed"
-        title="Cross-Platform CloudWise Recommendations"
+        title="Cross-Platform MEGHASTRA Recommendations"
         description="Explainable recommendations spanning FinOps overprovisioning, autoscaling lag mitigation, idle cleanup, and canary deployment health."
         epistemic="deterministic"
         actions={
@@ -99,7 +99,7 @@ export function RecommendationsHubPage() {
                   <button
                     onClick={() => {
                       queueRecommendationForApproval(rec.id);
-                      navigate('/operate/orchestration');
+                      navigate('/platform/operate/orchestration');
                     }}
                     className="cw-btn-primary px-3.5 py-1.5 rounded-lg font-semibold"
                   >

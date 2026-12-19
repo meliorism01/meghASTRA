@@ -55,7 +55,7 @@ export function WorkspaceOverviewPage() {
         actions={
           <>
             <button
-              onClick={() => navigate('/workspace/scenarios')}
+              onClick={() => navigate('/platform/workspace/scenarios')}
               className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#E3E8EE] bg-white hover:bg-[#EEF2F7] text-[#0A2540]"
             >
               Saved Scenarios ({wsScenarios.length})
@@ -109,7 +109,7 @@ export function WorkspaceOverviewPage() {
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-base font-bold text-[#0A2540]">Projects in {ws.name}</h2>
           <button
-            onClick={() => navigate('/workspace/projects')}
+            onClick={() => navigate('/platform/workspace/projects')}
             className="text-xs font-semibold text-[#2459C9] hover:underline"
           >
             Manage All Projects →
@@ -158,7 +158,7 @@ export function WorkspaceOverviewPage() {
                   <button
                     onClick={() => {
                       selectProject(proj.id);
-                      navigate('/design/workload');
+                      navigate('/platform/design/workload');
                     }}
                     className="text-xs font-semibold text-[#2459C9] hover:underline"
                   >
@@ -179,7 +179,7 @@ export function WorkspaceOverviewPage() {
               <ShieldCheck className="w-4 h-4 text-[#2459C9]" /> Role-Based Access Control (RBAC)
             </h2>
             <button
-              onClick={() => navigate('/workspace/team')}
+              onClick={() => navigate('/platform/workspace/team')}
               className="text-xs font-semibold text-[#2459C9] hover:underline"
             >
               Manage Team
@@ -217,7 +217,7 @@ export function WorkspaceOverviewPage() {
           </div>
           <div className="mt-4 flex justify-end">
             <button
-              onClick={() => navigate('/workspace/settings')}
+              onClick={() => navigate('/platform/workspace/settings')}
               className="text-xs font-semibold text-[#2459C9] hover:underline"
             >
               Configure Workspace Governance →
@@ -282,7 +282,7 @@ export function WorkspaceOverviewPage() {
                     newProjName.trim(),
                     newProjRegion,
                     newProjBudget,
-                    'Custom CloudWise project initialized from Workspace Overview.'
+                    'Custom MEGHASTRA project initialized from Workspace Overview.'
                   );
                   setNewProjName('');
                   setShowModal(false);

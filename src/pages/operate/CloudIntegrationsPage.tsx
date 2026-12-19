@@ -11,14 +11,14 @@ export function CloudIntegrationsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        section="CloudWise Operate · Provider & Toolchain Connectors"
+        section="MEGHASTRA Operate · Provider & Toolchain Connectors"
         title="Cloud, Database, CI/CD &amp; IaC Integrations"
         description="Connect AWS, Azure, GCP, Supabase, GitHub, GitLab, Jenkins, and OpenTofu. Honest connection status never claims an unverified integration is live."
         epistemic="deterministic"
       />
 
       <NoticeBanner title="Connection Integrity Guarantee" tone="info">
-        CloudWise never marks an external cloud or CI/CD provider as <strong>Connected</strong> without verified API credentials and a successful handshake. Unconfigured providers remain clearly labeled <code>Not Connected</code> or <code>Sandbox Simulated</code>.
+        MEGHASTRA never marks an external cloud or CI/CD provider as <strong>Connected</strong> without verified API credentials and a successful handshake. Unconfigured providers remain clearly labeled <code>Not Connected</code> or <code>Sandbox Simulated</code>.
       </NoticeBanner>
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -112,7 +112,7 @@ export function CloudIntegrationsPage() {
                 <div>
                   <div className="font-bold text-[#0A2540]">Security Architecture Notice</div>
                   <p className="text-[#425466]">
-                    Cloud provider credentials and webhook tokens are never stored in browser <code>localStorage</code>. Provide them via environment variables on the CloudWise Spring Boot backend.
+                    Cloud provider credentials and webhook tokens are never stored in browser <code>localStorage</code>. Provide them via environment variables on the MEGHASTRA Spring Boot backend.
                   </p>
                 </div>
               </div>

@@ -67,7 +67,7 @@ export function AiOperationsAssistantPage() {
     {
       id: 'welcome',
       role: 'assistant',
-      text: `CloudWise AI Operations Advisor initialized for "${workload.appName}". Every response separates deterministic ABES rate-card math, simulated workload projections, sandbox telemetry, and advisory synthesis.`,
+      text: `MEGHASTRA AI Operations Advisor initialized for "${workload.appName}". Every response separates deterministic ABES rate-card math, simulated workload projections, sandbox telemetry, and advisory synthesis.`,
       blocks: [
         {
           source: 'deterministic',
@@ -241,7 +241,7 @@ export function AiOperationsAssistantPage() {
     <div className="space-y-5">
       <PageHeader
         section="Intelligence · Context-Aware Cloud Copilot"
-        title="CloudWise AI Operations Assistant"
+        title="MEGHASTRA AI Operations Assistant"
         description="Grounded in deterministic ABES pricing formulas, autoscaling simulations, and project topology. Never overrides security policies or approval gates."
         epistemic="ai-advisory"
         actions={
@@ -301,7 +301,7 @@ export function AiOperationsAssistantPage() {
                   {m.role === 'assistant' && (
                     <div className="flex items-center gap-2 font-semibold font-display text-[#2459C9]">
                       <WaveformGlyph size="sm" colorClass="bg-[#2459C9]" />
-                      CloudWise Operations Advisor
+                      MEGHASTRA Operations Advisor
                     </div>
                   )}
                   <p className="leading-relaxed">{m.text}</p>

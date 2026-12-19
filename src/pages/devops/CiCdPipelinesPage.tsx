@@ -79,7 +79,7 @@ export function CiCdPipelinesPage() {
                   <td className="px-4 py-3 text-right">
                     {p.failedStage ? (
                       <button
-                        onClick={() => navigate('/devops/failure-analysis')}
+                        onClick={() => navigate('/platform/devops/failure-analysis')}
                         className="px-2.5 py-1 rounded-md bg-rose-50 border border-rose-200 text-rose-700 font-semibold inline-flex items-center gap-1"
                       >
                         <Wrench className="w-3 h-3" /> Analyze Failure

@@ -24,7 +24,7 @@ export function FailureAnalysisPage() {
         title="Read-Only Advisory Guardrail: Zero Silent Production Mutation"
         tone="info"
       >
-        AI-assisted log diagnostics surface root-cause hypotheses and suggested diffs for developer review. CloudWise never auto-commits code or silently mutates live production configurations.
+        AI-assisted log diagnostics surface root-cause hypotheses and suggested diffs for developer review. MEGHASTRA never auto-commits code or silently mutates live production configurations.
       </NoticeBanner>
 
       {current && (

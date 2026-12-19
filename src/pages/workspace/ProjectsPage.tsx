@@ -25,7 +25,7 @@ export function ProjectsPage() {
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
-    createProject(name.trim(), region, budget, desc.trim() || 'CloudWise infrastructure project.');
+    createProject(name.trim(), region, budget, desc.trim() || 'MEGHASTRA infrastructure project.');
     setName('');
     setDesc('');
   };
@@ -73,7 +73,7 @@ export function ProjectsPage() {
                   <button
                     onClick={() => {
                       selectProject(p.id);
-                      navigate('/design/workload');
+                      navigate('/platform/design/workload');
                     }}
                     className="cw-btn-primary px-3 py-1.5 rounded-lg text-xs font-semibold"
                   >
@@ -82,7 +82,7 @@ export function ProjectsPage() {
                   <button
                     onClick={() => {
                       selectProject(p.id);
-                      navigate('/design/architecture');
+                      navigate('/platform/design/architecture');
                     }}
                     className="text-xs font-semibold text-[#2459C9] hover:underline"
                   >

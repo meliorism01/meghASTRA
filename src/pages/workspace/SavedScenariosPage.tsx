@@ -1,17 +1,21 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   BookmarkPlus,
   Boxes,
   Check,
   Copy,
+  Database,
   Edit3,
   Globe,
   Link2,
+  Link2Off,
   Lock,
   Trash2,
 } from 'lucide-react';
-import { PageHeader, StatusPill } from '@/components/common/UIPrimitives';
+import { NoticeBanner, PageHeader, StatusPill } from '@/components/common/UIPrimitives';
+import { enterpriseOrgApi, PublicScenarioRecord } from '@/services/auth/meghastraAuthApi';
+import { useAuthStore } from '@/store/useAuthStore';
 import { useCloudWiseStore } from '@/store/useCloudWiseStore';
 import { SavedScenario } from '@/types/infrastructure';
 import { encodeScenarioSharePayload, formatINR } from '@/utils/calculations';
@@ -29,19 +33,50 @@ export function SavedScenariosPage() {
     setComparisonScenarios,
   } = useCloudWiseStore();
 
+  const { accessToken, user } = useAuthStore();
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [editing, setEditing] = useState<SavedScenario | null>(null);
   const [editName, setEditName] = useState('');
   const [editDesc, setEditDesc] = useState('');
   const [editVis, setEditVis] = useState<'public' | 'private'>('public');
+  const [orgDbScenarios, setOrgDbScenarios] = useState<PublicScenarioRecord[]>([]);
 
-  const handleSaveCurrent = () => {
-    saveCurrentScenario(
+  const loadOrgScenarios = useCallback(async () => {
+    if (!accessToken) return;
+    try {
+      const list = await enterpriseOrgApi.listOrgScenarios(accessToken);
+      setOrgDbScenarios(list);
+    } catch {
+      // ignore offline
+    }
+  }, [accessToken]);
+
+  useEffect(() => {
+    loadOrgScenarios();
+  }, [loadOrgScenarios]);
+
+  const handleSaveCurrent = async () => {
+    const saved = saveCurrentScenario(
       `${workload.appName} (${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`,
       workload.description,
       'public',
       [workload.appCategory]
     );
+    if (accessToken && user?.role !== 'VIEWER') {
+      try {
+        await enterpriseOrgApi.saveOrgScenario(accessToken, {
+          name: saved.name,
+          description: saved.description,
+          recommendedModel: saved.recommendedModel,
+          deploymentModel: saved.deploymentModel,
+          estimatedMonthlyInr: saved.estimatedMonthlyINR,
+          workloadJson: JSON.stringify(saved.workload),
+        });
+        await loadOrgScenarios();
+      } catch {
+        // ignore
+      }
+    }
   };
 
   const copyShareUrl = (sc: SavedScenario) => {
@@ -62,7 +97,7 @@ export function SavedScenariosPage() {
         actions={
           <>
             <button
-              onClick={() => navigate('/simulate/compare')}
+              onClick={() => navigate('/platform/simulate/compare')}
               className="cw-btn-secondary px-3.5 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5"
             >
               <Boxes className="w-3.5 h-3.5" /> Compare Two Scenarios
@@ -76,6 +111,72 @@ export function SavedScenariosPage() {
           </>
         }
       />
+
+      {orgDbScenarios.length > 0 && (
+        <div className="cw-card p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-sm font-semibold font-display text-[#0A2540]">
+              <Database className="w-4 h-4 text-[#2459C9]" />
+              Database-Persisted &amp; Transferred Organization Scenarios ({orgDbScenarios.length})
+            </div>
+            <StatusPill status="Synced with SQL Backend" tone="emerald" />
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            {orgDbScenarios.map((dbSc) => (
+              <div
+                key={dbSc.id}
+                className="cw-surface-subtle p-4 flex flex-col justify-between gap-2.5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="font-semibold text-[#0A2540]">{dbSc.name}</div>
+                    <div className="text-[11px] text-[#5C6B80]">{dbSc.description}</div>
+                  </div>
+                  <span className="font-mono font-semibold text-[#2459C9] shrink-0">
+                    {formatINR(dbSc.estimatedMonthlyInr)}/mo
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    onClick={async () => {
+                      if (!accessToken) return;
+                      const res = await enterpriseOrgApi.shareOrgScenario(accessToken, dbSc.id);
+                      const url = `${window.location.origin}/share/${res.shareToken}`;
+                      navigator.clipboard?.writeText(url);
+                      setCopiedId(dbSc.id);
+                      await loadOrgScenarios();
+                      setTimeout(() => setCopiedId(null), 2500);
+                    }}
+                    className="cw-btn-secondary px-3 py-1 font-semibold inline-flex items-center gap-1"
+                  >
+                    {copiedId === dbSc.id ? (
+                      <>
+                        <Check className="w-3 h-3 text-emerald-600" /> Copied Link!
+                      </>
+                    ) : (
+                      <>
+                        <Link2 className="w-3 h-3 text-[#2459C9]" /> Revocable Share Link
+                      </>
+                    )}
+                  </button>
+                  {dbSc.shareToken && !dbSc.shareRevoked && (
+                    <button
+                      onClick={async () => {
+                        if (!accessToken) return;
+                        await enterpriseOrgApi.revokeOrgScenario(accessToken, dbSc.id);
+                        await loadOrgScenarios();
+                      }}
+                      className="px-3 py-1 rounded-full border border-amber-200 bg-amber-50 text-amber-800 font-semibold inline-flex items-center gap-1"
+                    >
+                      <Link2Off className="w-3 h-3" /> Revoke
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {scenarios.map((sc, idx) => (
@@ -147,7 +248,7 @@ export function SavedScenariosPage() {
                 <button
                   onClick={() => {
                     loadScenarioIntoWorkspace(sc);
-                    navigate('/design/workload');
+                    navigate('/platform/design/workload');
                   }}
                   className="cw-btn-primary px-3 py-1.5 rounded-lg font-semibold"
                 >
@@ -176,7 +277,7 @@ export function SavedScenariosPage() {
                     onClick={() => {
                       const other = scenarios[(idx + 1) % scenarios.length];
                       setComparisonScenarios(sc.id, other.id);
-                      navigate('/simulate/compare');
+                      navigate('/platform/simulate/compare');
                     }}
                     className="px-2.5 py-1.5 rounded-lg border border-[#E3E8EE] bg-white text-[#425466] hover:bg-[#F6F9FC]"
                   >

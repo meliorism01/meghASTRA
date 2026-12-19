@@ -77,7 +77,7 @@ export function CostExplorerPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        section="CloudWise FinOps · Multi-Dimensional Ledger"
+        section="MEGHASTRA FinOps · Multi-Dimensional Ledger"
         title="Cloud Cost Explorer"
         description="Slice infrastructure expenditure by provider, region, service category, project, environment, and date range."
         epistemic="deterministic"

@@ -58,9 +58,9 @@ export function ArchitectureExplorerPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        section="CloudWise Design · Reference Catalog"
+        section="MEGHASTRA Design · Reference Catalog"
         title="Validated Cloud Architecture Explorer"
-        description="Explore versioned CloudWise reference topologies with pre-calculated ABES rate-card costs. Load any blueprint directly into the active designer."
+        description="Explore versioned MEGHASTRA reference topologies with pre-calculated ABES rate-card costs. Load any blueprint directly into the active designer."
         epistemic="deterministic"
       />
 
@@ -109,7 +109,7 @@ export function ArchitectureExplorerPage() {
                 <button
                   onClick={() => {
                     applyApplicationTemplate(bp.templateId);
-                    navigate('/design/architecture');
+                    navigate('/platform/design/architecture');
                   }}
                   className="cw-btn-primary px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1"
                 >

@@ -46,7 +46,7 @@ export function CostForecastingPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        section="CloudWise FinOps · Predictive Economics"
+        section="MEGHASTRA FinOps · Predictive Economics"
         title="12-Month Cloud Cost Forecasting &amp; Anomaly Detection"
         description="Model compounding user growth against Reserved IaaS commitments, dynamic autoscaling savings, and anomalous spend spikes."
         epistemic="deterministic"

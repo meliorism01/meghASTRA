@@ -14,7 +14,7 @@ export function IncidentManagementPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        section="CloudWise Monitor · Incident Response"
+        section="MEGHASTRA Monitor · Incident Response"
         title="Incident Management &amp; Root-Cause Correlation"
         description="Correlate alert timelines with deployment events, inspect root-cause hypotheses, and transition incident resolution states."
         epistemic="demo-telemetry"

@@ -105,7 +105,7 @@ export function WorkloadIntelligencePage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        section="CloudWise Design · Step 1"
+        section="MEGHASTRA Design · Step 1"
         title="Workload Intelligence &amp; Traffic Modeling"
         description="Define user concurrency, storage, compliance, OS governance, and 24-hour request dynamics to synthesize optimal cloud architectures."
         epistemic="deterministic"
@@ -121,7 +121,7 @@ export function WorkloadIntelligencePage() {
               <BookmarkPlus className="w-3.5 h-3.5 text-[#2459C9]" /> Save Scenario
             </button>
             <button
-              onClick={() => handleValidateAndProceed('/design/architecture')}
+              onClick={() => handleValidateAndProceed('/platform/design/architecture')}
               className="cw-btn-primary px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5"
             >
               Open Architecture Designer <ArrowRight className="w-3.5 h-3.5" />
@@ -134,7 +134,7 @@ export function WorkloadIntelligencePage() {
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-900 flex items-center justify-between">
           <span>{savedToast}</span>
           <button
-            onClick={() => navigate('/workspace/scenarios')}
+            onClick={() => navigate('/platform/workspace/scenarios')}
             className="font-bold underline"
           >
             Open Scenario Library →
@@ -496,13 +496,13 @@ export function WorkloadIntelligencePage() {
 
             <div className="pt-2 flex flex-col gap-2">
               <button
-                onClick={() => handleValidateAndProceed('/design/recommendations')}
+                onClick={() => handleValidateAndProceed('/platform/design/recommendations')}
                 className="w-full py-2 rounded-lg text-xs font-semibold border border-[#CFE8FF] bg-[#EAF4FF] text-[#0A2540] hover:bg-[#E3E8EE]"
               >
                 Inspect Full Explainable Recommendations →
               </button>
               <button
-                onClick={() => handleValidateAndProceed('/finops/overview')}
+                onClick={() => handleValidateAndProceed('/platform/finops/overview')}
                 className="w-full py-2 rounded-lg text-xs font-semibold border border-[#E3E8EE] bg-white text-[#425466] hover:bg-[#F6F9FC]"
               >
                 Compare All 5 ABES Rate-Card Options →

@@ -121,7 +121,7 @@ export function FailureSimulatorPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        section="CloudWise Simulate · Chaos & Resilience Lab"
+        section="MEGHASTRA Simulate · Chaos & Resilience Lab"
         title="Infrastructure Failure &amp; Blast-Radius Simulator"
         description="Inject deterministic fault scenarios against your active Central Infrastructure Resource Model to inspect blast radius, SLA impact, and recovery runbooks."
         epistemic="simulated"

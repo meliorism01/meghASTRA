@@ -9,7 +9,7 @@ export function ServiceHealthPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        section="CloudWise Monitor · Topology Observability"
+        section="MEGHASTRA Monitor · Topology Observability"
         title="Service Dependency Map &amp; SLO Health"
         description="Live dependency graph derived from the Central Infrastructure Resource Model showing upstream/downstream health, availability, and latency budgets."
         epistemic="demo-telemetry"

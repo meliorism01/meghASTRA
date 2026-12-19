@@ -100,7 +100,7 @@ export function PerformanceSimulatorPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        section="CloudWise Simulate · Capacity & Queueing Model"
+        section="MEGHASTRA Simulate · Capacity & Queueing Model"
         title="Infrastructure Performance &amp; Bottleneck Simulator"
         description="Evaluate estimated queueing response times, CPU/memory pressure, database load, and throughput limits across candidate cluster configurations."
         epistemic="simulated"

@@ -71,20 +71,20 @@ export function CostOverviewPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        section="CloudWise FinOps · Cost Intelligence & ABES Rate Card"
+        section="MEGHASTRA FinOps · Cost Intelligence & ABES Rate Card"
         title="Cloud Cost Overview, 5-Way Comparison &amp; Break-Even Engine"
-        description="Deterministic monthly expenditure across On-Demand IaaS, Reserved IaaS, PaaS, SaaS, and On-Premise using the exact official CloudWise rate card."
+        description="Deterministic monthly expenditure across On-Demand IaaS, Reserved IaaS, PaaS, SaaS, and On-Premise using the exact official MEGHASTRA rate card."
         epistemic="deterministic"
         actions={
           <>
             <button
-              onClick={() => navigate('/finops/explorer')}
+              onClick={() => navigate('/platform/finops/explorer')}
               className="cw-btn-secondary px-3.5 py-1.5 rounded-xl text-xs font-semibold"
             >
               Open Cost Explorer
             </button>
             <button
-              onClick={() => navigate('/finops/recommendations')}
+              onClick={() => navigate('/platform/finops/recommendations')}
               className="cw-btn-primary px-3.5 py-1.5 rounded-xl text-xs font-semibold"
             >
               View FinOps Savings
@@ -220,7 +220,7 @@ export function CostOverviewPage() {
         <div className="cw-card p-5 space-y-3">
           <div>
             <h3 className="text-[15px] font-bold font-display text-[#0A2540]">
-              Official CloudWise Rate Card
+              Official MEGHASTRA Rate Card
             </h3>
             <p className="text-xs text-[#5C6B80]">Immutable deterministic pricing constants</p>
           </div>

@@ -104,7 +104,7 @@ export function InfrastructureMonitoringPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        section="CloudWise Monitor · Host & Cluster Telemetry"
+        section="MEGHASTRA Monitor · Host & Cluster Telemetry"
         title="Infrastructure Resource Monitoring"
         description="CPU, Memory, NVMe Disk IOPS, Network throughput, and subsystem health across compute, database, storage, and load balancers."
         epistemic={provenanceState === 'live' ? 'connected-api' : 'demo-telemetry'}

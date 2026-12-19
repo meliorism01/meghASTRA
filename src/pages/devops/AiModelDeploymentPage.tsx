@@ -34,7 +34,7 @@ export function AiModelDeploymentPage() {
       />
 
       <NoticeBanner title="External Model Runtime Scope" tone="info">
-        CloudWise observes telemetry and orchestrates deployment safety for externally hosted inference containers (e.g., FastAPI / vLLM / Triton on cloud GPUs). CloudWise does not train or host foundation model weights directly.
+        MEGHASTRA observes telemetry and orchestrates deployment safety for externally hosted inference containers (e.g., FastAPI / vLLM / Triton on cloud GPUs). MEGHASTRA does not train or host foundation model weights directly.
       </NoticeBanner>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -103,7 +103,7 @@ export function AiModelDeploymentPage() {
               <button
                 onClick={() => {
                   queueRecommendationForApproval('rec-04');
-                  navigate('/operate/orchestration');
+                  navigate('/platform/operate/orchestration');
                 }}
                 className="w-full py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5"
               >

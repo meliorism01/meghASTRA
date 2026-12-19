@@ -37,7 +37,7 @@ export function ResourceRecommendationsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        section="CloudWise Design · Explainable Recommendation Engine"
+        section="MEGHASTRA Design · Explainable Recommendation Engine"
         title={`Recommended Architecture for ${workload.appName}`}
         description="Deterministic architectural synthesis evaluating OS governance, user concurrency, sovereign residency, SLA targets, and ABES rate-card economics."
         epistemic="deterministic"
@@ -49,7 +49,7 @@ export function ResourceRecommendationsPage() {
                   serviceModel: rec.recommendedServiceModel,
                   deploymentModel: rec.recommendedDeploymentModel,
                 });
-                navigate('/design/architecture');
+                navigate('/platform/design/architecture');
               }}
               className="cw-btn-primary px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5"
             >

@@ -58,7 +58,7 @@ export function ResourceProvisioningPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        section="CloudWise Operate · 10-Step Guided IaC Workflow"
+        section="MEGHASTRA Operate · 10-Step Guided IaC Workflow"
         title="Controlled Cloud Resource Provisioning Wizard"
         description="Plan, cost-check, policy-validate, generate OpenTofu HCL, and submit controlled infrastructure provisioning plans for approval."
         epistemic="simulated"
@@ -260,7 +260,7 @@ export function ResourceProvisioningPage() {
             <div className="space-y-3 max-w-xl">
               <h2 className="text-base font-bold text-[#0A2540]">Step 8: Request Governance Approval</h2>
               <p className="text-[#425466]">
-                Submit this provisioning plan into the CloudWise Approval Center before execution.
+                Submit this provisioning plan into the MEGHASTRA Approval Center before execution.
               </p>
               {createdApprovalId ? (
                 <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-emerald-900 font-semibold">
@@ -328,13 +328,13 @@ export function ResourceProvisioningPage() {
               </p>
               <div className="flex gap-2">
                 <button
-                  onClick={() => navigate('/operate/infrastructure')}
+                  onClick={() => navigate('/platform/operate/infrastructure')}
                   className="cw-btn-primary px-3.5 py-2 rounded-lg font-semibold"
                 >
                   Open Infrastructure Inventory
                 </button>
                 <button
-                  onClick={() => navigate('/operate/orchestration')}
+                  onClick={() => navigate('/platform/operate/orchestration')}
                   className="px-3.5 py-2 rounded-lg border border-[#E3E8EE] font-semibold text-[#0A2540]"
                 >
                   Open Approval Center

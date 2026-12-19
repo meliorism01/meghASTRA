@@ -38,7 +38,7 @@ export function BudgetManagementPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        section="CloudWise FinOps · Governance"
+        section="MEGHASTRA FinOps · Governance"
         title="Cloud Budget &amp; Spend Guardrail Management"
         description="Configure monthly spending limits, warning thresholds, forecasted overrun alerts, and FinOps notification channels."
         epistemic="deterministic"

@@ -81,7 +81,7 @@ export function SettingsPage() {
           <form onSubmit={handleSaveApiUrl} className="cw-card p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-[#0A2540] flex items-center gap-2">
-                <ServerCog className="w-4 h-4 text-[#2459C9]" /> CloudWise Backend API Configuration
+                <ServerCog className="w-4 h-4 text-[#2459C9]" /> MEGHASTRA Backend API Configuration
               </h2>
               <StatusPill
                 status={backendStatus.mode === 'connected' ? 'Connected' : 'Simulation Mode'}
@@ -157,13 +157,13 @@ export function SettingsPage() {
             </div>
             <div className="flex gap-2 pt-1">
               <button
-                onClick={() => navigate('/workspace/team')}
+                onClick={() => navigate('/platform/workspace/team')}
                 className="px-3 py-1.5 rounded-lg border border-[#E3E8EE] font-semibold"
               >
                 Team &amp; RBAC →
               </button>
               <button
-                onClick={() => navigate('/workspace/integrations')}
+                onClick={() => navigate('/platform/workspace/integrations')}
                 className="px-3 py-1.5 rounded-lg border border-[#E3E8EE] font-semibold"
               >
                 Cloud Integrations →
@@ -215,13 +215,13 @@ export function SettingsPage() {
           ))}
           <div className="pt-2 flex gap-3">
             <button
-              onClick={() => navigate('/finops/budgets')}
+              onClick={() => navigate('/platform/finops/budgets')}
               className="text-[#2459C9] font-semibold hover:underline"
             >
               Manage Budgets →
             </button>
             <button
-              onClick={() => navigate('/intelligence/audit-logs')}
+              onClick={() => navigate('/platform/intelligence/audit-logs')}
               className="text-[#2459C9] font-semibold hover:underline"
             >
               View Audit Logs →

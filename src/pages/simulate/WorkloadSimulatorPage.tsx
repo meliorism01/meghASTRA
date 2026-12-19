@@ -28,13 +28,13 @@ export function WorkloadSimulatorPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        section="CloudWise Simulate · Traffic Lab"
+        section="MEGHASTRA Simulate · Traffic Lab"
         title="Workload Traffic &amp; Request Mix Simulator"
         description="Stress-test diurnal patterns, promotional surges, edge cache offload, and read/write database pressure before sizing compute instances."
         epistemic="simulated"
         actions={
           <button
-            onClick={() => navigate('/simulate/autoscaling')}
+            onClick={() => navigate('/platform/simulate/autoscaling')}
             className="cw-btn-primary px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5"
           >
             Simulate Autoscaling Response <ArrowRight className="w-3.5 h-3.5" />

@@ -56,7 +56,7 @@ export function ScenarioComparisonPage() {
     return (
       <div className="space-y-6">
         <PageHeader
-          section="CloudWise Simulate · Side-by-Side Diff"
+          section="MEGHASTRA Simulate · Side-by-Side Diff"
           title="Two-Scenario Architecture &amp; FinOps Comparison"
           description="Save at least two scenarios to compare architecture topology, SLA breaches, scaling behavior, and monthly costs."
         />
@@ -65,7 +65,7 @@ export function ScenarioComparisonPage() {
           description="Create scenarios from Workload Intelligence or the Saved Scenarios Library to compare them side by side."
           action={
             <button
-              onClick={() => navigate('/design/workload')}
+              onClick={() => navigate('/platform/design/workload')}
               className="cw-btn-primary px-4 py-2 rounded-xl text-xs font-semibold"
             >
               Go to Workload Intelligence
@@ -98,7 +98,7 @@ export function ScenarioComparisonPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        section="CloudWise Simulate · Side-by-Side Diff"
+        section="MEGHASTRA Simulate · Side-by-Side Diff"
         title="Two-Scenario Architecture &amp; Cost Comparison"
         description="Compare architecture models, resource footprints, monthly ABES rate-card spend, scaling responsiveness, overprovisioning, and SLA breaches."
         epistemic="deterministic"

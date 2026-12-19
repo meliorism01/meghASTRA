@@ -27,7 +27,7 @@ export function OptimizationRecommendationsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        section="CloudWise FinOps · Continuous Optimization"
+        section="MEGHASTRA FinOps · Continuous Optimization"
         title="FinOps Optimization Recommendations &amp; Realized History"
         description="Actionable waste elimination, reserved capacity commitments, and historical verification of realized savings vs expected savings."
         epistemic="deterministic"

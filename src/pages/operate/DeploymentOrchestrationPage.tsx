@@ -8,6 +8,8 @@ import {
   XCircle,
 } from 'lucide-react';
 import { NoticeBanner, PageHeader, StatusPill } from '@/components/common/UIPrimitives';
+import { enterpriseOrgApi } from '@/services/auth/meghastraAuthApi';
+import { useAuthStore } from '@/store/useAuthStore';
 import { useCloudWiseStore } from '@/store/useCloudWiseStore';
 import { OrchestrationStage } from '@/types/infrastructure';
 import { formatINR } from '@/utils/calculations';
@@ -26,9 +28,28 @@ const PIPELINE_STAGES: OrchestrationStage[] = [
 
 export function DeploymentOrchestrationPage() {
   const { approvals, activeWorkspaceId, decideApproval } = useCloudWiseStore();
+  const { user, accessToken } = useAuthStore();
   const [filter, setFilter] = useState<'all' | 'pending' | 'approved' | 'completed' | 'rejected'>(
     'all'
   );
+  const [rbacMessage, setRbacMessage] = useState<string | null>(null);
+  const canExecute = user ? Boolean(user.permissions?.canExecuteOperations) : true;
+
+  const handleBackendExecute = async (aprId: string, title: string, target: string) => {
+    setRbacMessage(null);
+    if (accessToken) {
+      try {
+        const res = await enterpriseOrgApi.executeOperation(accessToken, title, target);
+        decideApproval(aprId, 'executed');
+        setRbacMessage(`Operation ${res.operationId} verified & audited by ${res.executedBy} (${res.role}).`);
+        return;
+      } catch (err: unknown) {
+        setRbacMessage(err instanceof Error ? err.message : 'Execution blocked by RBAC policy.');
+        return;
+      }
+    }
+    decideApproval(aprId, 'executed');
+  };
 
   const wsApprovals = approvals.filter((a) => a.workspaceId === activeWorkspaceId);
   const filtered = wsApprovals.filter((a) => (filter === 'all' ? true : a.status === filter));
@@ -36,7 +57,7 @@ export function DeploymentOrchestrationPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        section="CloudWise Operate · Closed-Loop Control & Approval Center"
+        section="MEGHASTRA Operate · Closed-Loop Control & Approval Center"
         title="Deployment Orchestration &amp; Human Approval Center"
         description="Enforces deterministic policy validation and explicit operator sign-off before executing scaling, cost, or destructive modifications."
         epistemic="simulated"
@@ -45,7 +66,7 @@ export function DeploymentOrchestrationPage() {
       {/* Closed-Loop 9-Stage Workflow Representation */}
       <div className="cw-card p-5 space-y-3">
         <div className="text-xs font-bold uppercase tracking-wider text-[#2459C9]">
-          CloudWise Closed-Loop Control Pipeline
+          MEGHASTRA Closed-Loop Control Pipeline
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           {PIPELINE_STAGES.map((stage, idx) => (
@@ -73,6 +94,12 @@ export function DeploymentOrchestrationPage() {
       >
         Operations marked <strong>Destructive</strong> (such as volume deletion or instance termination) require explicit operator approval and include an immutable snapshot rollback plan. Execution runs in simulated sandbox mode until cloud provider credentials are verified.
       </NoticeBanner>
+
+      {rbacMessage && (
+        <NoticeBanner title="RBAC & Orchestration Audit Status" tone={canExecute ? 'success' : 'warning'}>
+          {rbacMessage}
+        </NoticeBanner>
+      )}
 
       {/* Filter Tabs */}
       <div className="flex flex-wrap gap-2 text-xs">
@@ -185,14 +212,16 @@ export function DeploymentOrchestrationPage() {
                 {apr.status === 'pending' && (
                   <>
                     <button
+                      disabled={!canExecute}
                       onClick={() => decideApproval(apr.id, 'rejected')}
-                      className="px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 font-semibold inline-flex items-center gap-1"
+                      className="px-3 py-1.5 rounded-full border border-rose-200 bg-rose-50 text-rose-700 font-semibold inline-flex items-center gap-1 disabled:opacity-50"
                     >
                       <XCircle className="w-3.5 h-3.5" /> Reject
                     </button>
                     <button
+                      disabled={!canExecute}
                       onClick={() => decideApproval(apr.id, 'approved')}
-                      className="cw-btn-primary px-3.5 py-1.5 rounded-lg font-semibold inline-flex items-center gap-1"
+                      className="cw-btn-primary px-3.5 py-1.5 font-semibold inline-flex items-center gap-1 disabled:opacity-50"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" /> Approve Plan
                     </button>
@@ -200,10 +229,16 @@ export function DeploymentOrchestrationPage() {
                 )}
                 {apr.status === 'approved' && (
                   <button
-                    onClick={() => decideApproval(apr.id, 'executed')}
-                    className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold inline-flex items-center gap-1.5"
+                    onClick={() =>
+                      handleBackendExecute(
+                        apr.id,
+                        apr.title,
+                        apr.affectedResources[0] || 'cluster'
+                      )
+                    }
+                    className="px-4 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold inline-flex items-center gap-1.5"
                   >
-                    <Play className="w-3.5 h-3.5" /> Execute Plan (Simulated)
+                    <Play className="w-3.5 h-3.5" /> Execute Plan (RBAC Verified)
                   </button>
                 )}
               </div>

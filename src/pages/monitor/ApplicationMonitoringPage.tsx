@@ -48,7 +48,7 @@ export function ApplicationMonitoringPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        section="CloudWise Monitor · APM & Query Observability"
+        section="MEGHASTRA Monitor · APM & Query Observability"
         title="Application Performance &amp; API Health Monitoring"
         description="Track request throughput, p50/p95 response latency, HTTP 5xx error rates, availability SLOs, and database query execution times."
         epistemic="demo-telemetry"

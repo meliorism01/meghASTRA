@@ -55,7 +55,7 @@ export function AutoscalingSimulatorPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        section="CloudWise Simulate · Mandatory Deterministic Engine"
+        section="MEGHASTRA Simulate · Mandatory Deterministic Engine"
         title="24-Hour Dynamic Autoscaling &amp; Provisioning Delay Simulator"
         description={`Models ceil(RPS / (instanceCapacity × ${(policy.targetUtilizationPct / 100).toFixed(2)})) with a ${policy.scaleUpDelayHours}-hour instance boot & warm-up delay before newly requested nodes join active capacity.`}
         epistemic="deterministic"

@@ -198,19 +198,19 @@ export function CommandCenterPage() {
             </h1>
 
             <p className="text-sm sm:text-[15.5px] text-[#DCEEFF]/90 max-w-xl mx-auto leading-relaxed">
-              CloudWise models {workload.expectedUsers.toLocaleString('en-IN')} users and{' '}
+              MEGHASTRA models {workload.expectedUsers.toLocaleString('en-IN')} users and{' '}
               {workload.peakRps} peak RPS on your live resource graph, computes ABES rate-card economics, and gates operations behind human approval.
             </p>
 
             <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
               <button
-                onClick={() => navigate('/design/workload')}
+                onClick={() => navigate('/platform/design/workload')}
                 className="px-6 py-2.5 rounded-full bg-white text-[#0A2540] text-sm font-semibold shadow-md hover:bg-[#F6F9FC] transition-colors"
               >
                 Configure Workload
               </button>
               <button
-                onClick={() => navigate('/simulate/autoscaling')}
+                onClick={() => navigate('/platform/simulate/autoscaling')}
                 className="px-6 py-2.5 rounded-full bg-white/[0.1] hover:bg-white/[0.16] border border-white/25 text-white text-sm font-medium backdrop-blur-md transition-colors"
               >
                 Run Autoscaling Lab
@@ -374,19 +374,19 @@ export function CommandCenterPage() {
                 <div className="pt-3 border-t border-[#EEF2F7] flex flex-wrap items-center gap-2 text-[11px]">
                   <span className="font-mono text-[#5C6B80]">Routed to</span>
                   <button
-                    onClick={() => navigate('/operate/orchestration')}
+                    onClick={() => navigate('/platform/operate/orchestration')}
                     className="px-2.5 py-1 rounded-full bg-[#EEF2F7] hover:bg-[#E3E8EE] text-[#0A2540] font-medium"
                   >
                     • Approval Center
                   </button>
                   <button
-                    onClick={() => navigate('/finops/overview')}
+                    onClick={() => navigate('/platform/finops/overview')}
                     className="px-2.5 py-1 rounded-full bg-[#EEF2F7] hover:bg-[#E3E8EE] text-[#0A2540] font-medium"
                   >
                     • FinOps Ledger
                   </button>
                   <button
-                    onClick={() => navigate('/design/architecture')}
+                    onClick={() => navigate('/platform/design/architecture')}
                     className="px-2.5 py-1 rounded-full bg-[#EEF2F7] hover:bg-[#E3E8EE] text-[#0A2540] font-medium"
                   >
                     • Topology Graph
@@ -412,7 +412,7 @@ export function CommandCenterPage() {
             One deterministic ledger.
           </h2>
           <p className="text-xs sm:text-sm text-[#5C6B80]">
-            Calculated directly from the official CloudWise rate card (720 hrs/month) and 1-hour provisioning lag simulator.
+            Calculated directly from the official MEGHASTRA rate card (720 hrs/month) and 1-hour provisioning lag simulator.
           </p>
         </div>
 
@@ -625,7 +625,7 @@ export function CommandCenterPage() {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                navigate('/intelligence/assistant');
+                navigate('/platform/intelligence/assistant');
               }}
               className="space-y-3"
             >
@@ -807,14 +807,14 @@ export function CommandCenterPage() {
           { code: 'FO', label: `FinOps · ${formatINR(activeCost.totalMonthlyINR)}/mo` },
           { code: 'AS', label: `Autoscaler · 1h Boot Lag` },
         ]}
-        cardTitle="Active CloudWise Synthesis"
+        cardTitle="Active MEGHASTRA Synthesis"
         cardBullets={[
           `${activeCost.label} saves ${autoscalingSim.savingsPct}% via dynamic scaling`,
           `${openRecs.length} optimization actions ready (${formatINR(openSavingsTotal)}/mo)`,
           `${pendingApprovals.length} human approval request(s) awaiting sign-off`,
           `Next scheduled pre-warm at 07:00 IST`,
         ]}
-        onCardClick={() => navigate('/design/architecture')}
+        onCardClick={() => navigate('/platform/design/architecture')}
       />
 
       <SectionRule flush />
@@ -860,7 +860,7 @@ export function CommandCenterPage() {
               onAction: () =>
                 wsRecs[0]?.status === 'open'
                   ? queueRecommendationForApproval(wsRecs[0].id)
-                  : navigate('/finops/recommendations'),
+                  : navigate('/platform/finops/recommendations'),
               actionLabel:
                 wsRecs[0]?.status === 'open' ? 'Queue Approval →' : 'Inspect FinOps →',
               highlightBottom: true,
@@ -870,7 +870,7 @@ export function CommandCenterPage() {
               title: '1-Hour Lag Pre-Warming Policy',
               desc: 'Mitigates morning surge saturation caused by 60-minute VM boot delay.',
               meta: `${autoscalingSim.slaBreachHours}h breach exposure`,
-              onAction: () => navigate('/simulate/autoscaling'),
+              onAction: () => navigate('/platform/simulate/autoscaling'),
               actionLabel: 'Open Simulator →',
               highlightBottom: false,
             },
@@ -884,7 +884,7 @@ export function CommandCenterPage() {
               onAction: () =>
                 pendingApprovals[0]
                   ? decideApproval(pendingApprovals[0].id, 'approved')
-                  : navigate('/operate/orchestration'),
+                  : navigate('/platform/operate/orchestration'),
               actionLabel: pendingApprovals[0] ? 'Approve Now →' : 'Approval Center →',
               highlightBottom: false,
             },
@@ -893,7 +893,7 @@ export function CommandCenterPage() {
               title: 'Interactive React Flow Topology',
               desc: `${architecture.resources.length} modeled nodes across ${architecture.serviceModel} (${architecture.deploymentModel}).`,
               meta: 'OpenTofu HCL Ready',
-              onAction: () => navigate('/design/architecture'),
+              onAction: () => navigate('/platform/design/architecture'),
               actionLabel: 'Edit Graph →',
               highlightBottom: false,
             },
@@ -902,7 +902,7 @@ export function CommandCenterPage() {
               title: 'CI/CD & Canary Model Guardrails',
               desc: `${pipelines.filter((p) => p.buildStatus === 'failed').length} failed pipeline stage(s) flagged with root-cause hypothesis.`,
               meta: 'Demo Telemetry',
-              onAction: () => navigate('/devops/failure-analysis'),
+              onAction: () => navigate('/platform/devops/failure-analysis'),
               actionLabel: 'Analyze Logs →',
               highlightBottom: false,
             },
@@ -911,7 +911,7 @@ export function CommandCenterPage() {
               title: '5-Way Cloud vs On-Premise TCO',
               desc: 'Compare On-Demand, Reserved, PaaS, SaaS, and 36-month On-Premise break-even.',
               meta: '720 hrs/month',
-              onAction: () => navigate('/finops/overview'),
+              onAction: () => navigate('/platform/finops/overview'),
               actionLabel: 'Compare Costs →',
               highlightBottom: true,
             },

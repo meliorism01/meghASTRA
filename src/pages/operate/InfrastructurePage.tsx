@@ -39,13 +39,13 @@ export function InfrastructurePage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        section="CloudWise Operate · Central Resource Inventory"
+        section="MEGHASTRA Operate · Central Resource Inventory"
         title="Infrastructure Resource Inventory"
         description="Unified inventory backed by the Central Infrastructure Resource Model. Filter, sort, and inspect modeled and provisioned nodes."
         epistemic="simulated"
         actions={
           <button
-            onClick={() => navigate('/operate/provisioning')}
+            onClick={() => navigate('/platform/operate/provisioning')}
             className="cw-btn-primary px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5"
           >
             <Plus className="w-3.5 h-3.5" /> Provision Resource

@@ -19,7 +19,7 @@ export function AutoscalingPoliciesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        section="CloudWise Operate · Elasticity Governance"
+        section="MEGHASTRA Operate · Elasticity Governance"
         title="Autoscaling Policy &amp; Pre-Warming Configuration"
         description="Configure target CPU/RPS thresholds, instance bounds, cooldown intervals, and scheduled pre-warming rules shared with the Autoscaling Simulator."
         epistemic="deterministic"
@@ -32,7 +32,7 @@ export function AutoscalingPoliciesPage() {
               <RotateCcw className="w-3.5 h-3.5" /> Hackathon Defaults
             </button>
             <button
-              onClick={() => navigate('/simulate/autoscaling')}
+              onClick={() => navigate('/platform/simulate/autoscaling')}
               className="cw-btn-primary px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5"
             >
               <Play className="w-3.5 h-3.5" /> Test Policy in Simulator
