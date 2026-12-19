@@ -16,6 +16,7 @@ import io.meghastra.repository.ScenarioRepository;
 import io.meghastra.repository.UserAccountRepository;
 import io.meghastra.repository.WorkspaceRepository;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
@@ -47,6 +48,7 @@ public class AbesDemoDataInitializer implements CommandLineRunner {
   private final PasswordEncoder passwordEncoder;
   private final CanonicalIrmService irmService;
   private final TenantOperationalSeedService operationalSeedService;
+  private final boolean demoSeedEnabled;
 
   public AbesDemoDataInitializer(
       OrganizationRepository orgRepo,
@@ -58,7 +60,8 @@ public class AbesDemoDataInitializer implements CommandLineRunner {
       AuditLogRepository auditRepo,
       PasswordEncoder passwordEncoder,
       CanonicalIrmService irmService,
-      TenantOperationalSeedService operationalSeedService) {
+      TenantOperationalSeedService operationalSeedService,
+      @Value("${meghastra.demo.seed-enabled:true}") boolean demoSeedEnabled) {
     this.orgRepo = orgRepo;
     this.deptRepo = deptRepo;
     this.wsRepo = wsRepo;
@@ -69,11 +72,15 @@ public class AbesDemoDataInitializer implements CommandLineRunner {
     this.passwordEncoder = passwordEncoder;
     this.irmService = irmService;
     this.operationalSeedService = operationalSeedService;
+    this.demoSeedEnabled = demoSeedEnabled;
   }
 
   @Override
   @Transactional
   public void run(String... args) {
+    if (!demoSeedEnabled) {
+      return;
+    }
     if (!orgRepo.existsById(DEMO_ORG_ID)) {
       OrganizationEntity org =
           new OrganizationEntity(

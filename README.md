@@ -589,8 +589,28 @@ Open:
 
 ---
 
-## 19. Docker Compose & Production Deployment
+## 19. Supabase PostgreSQL, Render Cloud & Docker Deployment
 
+### 19.1 Supabase PostgreSQL (`v17.12`) Production Architecture
+MEGHASTRA's `prod` profile ([application-prod.yml](backend/src/main/resources/application-prod.yml)) is engineered specifically for **Supabase Session Pooler (`Supavisor :5432`)** and zero-downtime cloud rolling deployments:
+- **Encrypted Session Pooler Connectivity**: Connects over `TLSv1.3` (`ssl=true`, `sslmode=require`) using `PostgreSQL JDBC Driver 42.7.5` (`postgres.<project-ref>`), providing IPv4/IPv6 compatibility for Render containers while preserving PostgreSQL session advisory locks for **Flyway `10.20.1`** (`flyway-database-postgresql`).
+- **Rolling-Deploy HikariCP Sizing (`MeghastraSupabasePool`)**: Configured with `maximum-pool-size: 5` and `minimum-idle: 1` (`max-lifetime: 540000`, `keepalive-time: 60000`, `open-in-view: false`) so two overlapping containers during a Render rolling deploy (`2 × 5 = 10` connections) remain safely within Supabase Session Pooler's `15`-client ceiling.
+- **Strict `public` Schema & Zero-Demo Guard**: Pins Flyway (`schemas: public`, `create-schemas: false`) and Hibernate (`default_schema: public`, `ddl-auto: validate`) strictly to `public` (`51` application tables + `flyway_schema_history`), leaving Supabase internal schemas (`auth`, `storage`, `realtime`, `vault`, `extensions`) untouched and disabling synthetic demo seeding (`MEGHASTRA_SEED_DEMO_ORG=false`).
+- **Backup, Recovery & Credential Hygiene**: Supply `SPRING_DATASOURCE_PASSWORD` strictly via platform secret stores (never embedded in `SPRING_DATASOURCE_URL` or committed to Git), enable Supabase automated backups / PITR for production RPO protection, and apply schema updates strictly via forward-only `V6+` Flyway SQL scripts.
+
+### 19.2 Render Production Environment Variables (Spring Boot Web Service)
+| Variable | Production Value / Source |
+|---|---|
+| `SPRING_PROFILES_ACTIVE` | `prod` |
+| `SPRING_DATASOURCE_URL` | `jdbc:postgresql://aws-1-eu-west-1.pooler.supabase.com:5432/postgres?sslmode=require&ApplicationName=meghastra-backend` |
+| `SPRING_DATASOURCE_USERNAME` | `postgres.<project-ref>` |
+| `SPRING_DATASOURCE_PASSWORD` | *Render Secret (never committed)* |
+| `PG_SSLMODE` · `HIKARI_MAX_POOL_SIZE` · `MEGHASTRA_SEED_DEMO_ORG` | `require` · `5` · `false` |
+| `JWT_SECRET` | *Render Secret (≥256-bit random hex via `openssl rand -hex 32`)* |
+| `CORS_ALLOWED_ORIGINS` | `https://<your-deployed-frontend-domain>` |
+| `MEGHASTRA_MODEL_PROFILE` | `PRODUCTION` (gracefully degrades if `QWEN_SERVICE_URL` is offline) |
+
+### 19.3 Full-Stack Docker Compose (Self-Hosted VM)
 Launch the complete containerized topology (`postgres:16-alpine`, `website-audit`, `prometheus`, `backend`, `frontend`, plus isolated `k6-worker` profile):
 
 ```bash
@@ -601,7 +621,7 @@ docker compose up -d --build
 
 > [!IMPORTANT]
 > **Remote Cloud Deployment Note**:
-> When deploying to cloud platforms (e.g., Vercel/Cloudflare Pages for the SPA + Render/Railway/ECS/Cloud Run for Spring Boot + Supabase PostgreSQL), remember that `127.0.0.1:8085` and `127.0.0.1:8091` on a developer laptop are not reachable from remote cloud containers. Deploy `services/website-audit` as an internal companion service (`CRAWLER_SERVICE_URL`) and point `QWEN_SERVICE_URL` at a hosted GPU endpoint—or leave optional companions unconfigured to use MEGHASTRA's transparent `UNAVAILABLE` / Mode A deterministic fallbacks. Full instructions are in [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md).
+> When deploying to cloud platforms (e.g., Vercel/Cloudflare Pages for the SPA + Render/Railway/ECS/Cloud Run for Spring Boot + Supabase PostgreSQL), remember that `127.0.0.1:8085` and `127.0.0.1:8091` on a developer laptop are not reachable from remote cloud containers. Deploy `services/website-audit` as an internal companion service (`CRAWLER_SERVICE_URL`) and point `QWEN_SERVICE_URL` at a hosted GPU endpoint—or leave optional companions unconfigured to use MEGHASTRA's transparent `UNAVAILABLE` / Mode A deterministic fallbacks. Complete setup, pooling, backup, and troubleshooting details are in [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) and [SUPABASE_PRODUCTION_INTEGRATION_REPORT.md](SUPABASE_PRODUCTION_INTEGRATION_REPORT.md).
 
 ---
 
@@ -627,6 +647,7 @@ npm run build
 | **FastAPI Crawler `pytest` (`5` tests)** | SSRF/IMDS/private-IP/scheme blocking, redirect re-validation, non-fabricated framework detection, TLS/timeout handling | **`5 / 5` PASS** |
 | **Frontend Build & Security Audit** | Strict `tsc -b`, Vite production bundle (`2104` modules), `npm audit --omit=dev` | **`0` Errors · `0` Vulnerabilities** |
 | **Live Full-Stack & Headless Chrome E2E** | `14` public & enterprise routes, `9 / 9` Website Intelligence presets, `10 / 10` simulation & `k6` SSE/Prometheus scenarios, `F5` reload recovery, binary `%PDF-` exports | **`100%` PASS** (`0` console/5xx errors) |
+| **Supabase PostgreSQL `17.12` Prod Integration** | `TLSv1.3` Session Pooler (`:5432`), Flyway `V1`–`V5` (`51` tables + `flyway_schema_history`), Hibernate `ddl-auto: validate`, CRUD, `403` tenant isolation, `0` demo rows & full JVM restart survival ([Report](SUPABASE_PRODUCTION_INTEGRATION_REPORT.md)) | **`VERIFIED`** (`100%` PASS) |
 
 ---
 
