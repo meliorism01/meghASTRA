@@ -100,7 +100,7 @@ Even as a 35B MoE (`A3B` active parameters per token), all 35B total expert weig
 
 ## 6. Model Download & Startup Commands (Outside Git Repository)
 
-Model binaries are stored strictly outside the repository at `C:\Users\MANIK MEHRA\.meghastra-models\` and must **never** be committed to Git.
+Model binaries are stored strictly outside the repository at `$HOME\.meghastra-models\` and must **never** be committed to Git.
 
 ### Local Development (`PROFILE B` — `Qwen3-4B-Q4_K_M` via `llama.cpp`)
 ```powershell

@@ -53,6 +53,7 @@ import {
   NoticeBanner,
   StatusPill,
 } from '@/components/common/UIPrimitives';
+import { getConfiguredApiBaseUrl } from '@/services/api/cloudwiseApi';
 import {
   CloudComparisonConfigInput,
   EngineCapabilitiesDto,
@@ -201,7 +202,7 @@ export function SimulationCommandCenterPanel({
 
   // Mode B Grafana k6 target & authorization state
   const [targetUrl, setTargetUrl] = useState<string>(
-    'http://127.0.0.1:8080/api/v1/public/sandbox-target/college-erp'
+    () => `${getConfiguredApiBaseUrl()}/api/v1/public/sandbox-target/college-erp`
   );
   const [authMethod, setAuthMethod] = useState<
     'LOCAL_CONTROLLED_SANDBOX' | 'DNS_TXT' | 'WELL_KNOWN_HTTP' | 'ADMIN_SANDBOX_APPROVAL'
@@ -1042,7 +1043,7 @@ export function SimulationCommandCenterPanel({
                         const base =
                           capabilities?.controlledSandboxTargetUrl?.split(
                             '/api/v1/public/sandbox-target/'
-                          )[0] || 'http://127.0.0.1:8080';
+                          )[0] || getConfiguredApiBaseUrl();
                         setTargetUrl(`${base}/api/v1/public/sandbox-target/${selectedProfileCode}`);
                         setAuthMethod('LOCAL_CONTROLLED_SANDBOX');
                       }}

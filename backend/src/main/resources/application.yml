@@ -1,5 +1,8 @@
 server:
   port: ${PORT:8080}
+  error:
+    include-stacktrace: never
+    include-message: always
 
 spring:
   application:
@@ -7,7 +10,7 @@ spring:
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:h2:file:./data/meghastra;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;AUTO_SERVER=TRUE}
     username: ${SPRING_DATASOURCE_USERNAME:sa}
-    password: ${SPRING_DATASOURCE_PASSWORD:}
+    password: ${SPRING_DATASOURCE_PASSWORD:${SUPABASE_DB_PASSWORD:}}
   jpa:
     hibernate:
       ddl-auto: validate
@@ -36,9 +39,9 @@ management:
 
 meghastra:
   simulation:
-    k6-binary-path: ${MEGHASTRA_K6_BINARY:C:/Users/MANIK MEHRA/.meghastra-models/tools/k6/k6.exe}
+    k6-binary-path: ${MEGHASTRA_K6_BINARY:}
     prometheus-url: ${MEGHASTRA_PROMETHEUS_URL:http://127.0.0.1:9090}
-    worker-dir: ${MEGHASTRA_SIM_WORKER_DIR:C:/Users/MANIK MEHRA/.meghastra-models/sim-workers}
+    worker-dir: ${MEGHASTRA_SIM_WORKER_DIR:${java.io.tmpdir}/meghastra-sim-workers}
     max-concurrent-jobs: ${MEGHASTRA_SIM_MAX_CONCURRENT_JOBS:2}
     public-max-vus: ${MEGHASTRA_SIM_PUBLIC_MAX_VUS:15}
     public-max-rps: ${MEGHASTRA_SIM_PUBLIC_MAX_RPS:60}
@@ -48,30 +51,31 @@ meghastra:
     org-max-duration-sec: ${MEGHASTRA_SIM_ORG_MAX_DURATION_SEC:90}
     retention-days: ${MEGHASTRA_SIM_RETENTION_DAYS:30}
   security:
-    jwt-secret: ${MEGHASTRA_JWT_SECRET:meghastra-dev-hmac-sha256-signing-secret-key-2026-deterministic-platform}
-    access-token-ttl-seconds: ${MEGHASTRA_ACCESS_TTL_SEC:1800}
-    refresh-token-ttl-seconds: ${MEGHASTRA_REFRESH_TTL_SEC:604800}
+    cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:*,http://127.0.0.1:*}
+    jwt-secret: ${MEGHASTRA_JWT_SECRET:${JWT_SECRET:meghastra-dev-hmac-sha256-signing-secret-key-2026-deterministic-platform}}
+    access-token-ttl-seconds: ${MEGHASTRA_ACCESS_TTL_SEC:${JWT_ACCESS_TTL_SECONDS:1800}}
+    refresh-token-ttl-seconds: ${MEGHASTRA_REFRESH_TTL_SEC:${JWT_REFRESH_TTL_SECONDS:604800}}
     public-rate-limit-per-minute: ${MEGHASTRA_PUBLIC_RATE_LIMIT:120}
   website-intelligence:
-    crawler-base-url: ${MEGHASTRA_CRAWLER_URL:http://127.0.0.1:8091}
+    crawler-base-url: ${MEGHASTRA_CRAWLER_URL:${CRAWLER_SERVICE_URL:http://127.0.0.1:8091}}
     crawler-internal-key: ${MEGHASTRA_CRAWLER_INTERNAL_KEY:}
     crawler-timeout-ms: ${MEGHASTRA_CRAWLER_TIMEOUT_MS:22000}
   ai:
     active-profile: ${MEGHASTRA_MODEL_PROFILE:LOCAL_DEV}
-    timeout-ms: ${MEGHASTRA_MODEL_TIMEOUT_MS:45000}
-    max-tokens: ${MEGHASTRA_MODEL_MAX_TOKENS:1400}
-    temperature: ${MEGHASTRA_MODEL_TEMPERATURE:0.15}
-    max-retries: ${MEGHASTRA_MODEL_MAX_RETRIES:2}
+    timeout-ms: ${MEGHASTRA_MODEL_TIMEOUT_MS:${MEGHASTRA_AI_TIMEOUT_MS:45000}}
+    max-tokens: ${MEGHASTRA_MODEL_MAX_TOKENS:${MEGHASTRA_AI_MAX_TOKENS:1400}}
+    temperature: ${MEGHASTRA_MODEL_TEMPERATURE:${MEGHASTRA_AI_TEMPERATURE:0.15}}
+    max-retries: ${MEGHASTRA_MODEL_MAX_RETRIES:${MEGHASTRA_AI_MAX_RETRIES:2}}
     production:
       model-id: ${MEGHASTRA_QWEN_PROD_MODEL:Qwen/Qwen3.6-35B-A3B}
       hf-repo: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
       license: Apache-2.0
-      endpoint: ${MEGHASTRA_QWEN_PROD_ENDPOINT:http://127.0.0.1:8000}
+      endpoint: ${MEGHASTRA_QWEN_PROD_ENDPOINT:${QWEN_SERVICE_URL:http://127.0.0.1:8000}}
       api-key: ${MEGHASTRA_QWEN_PROD_API_KEY:}
       min-vram-gb: 24
     local-dev:
       model-id: ${MEGHASTRA_QWEN_LOCAL_MODEL:Qwen/Qwen3-4B-Q4_K_M}
       hf-repo: https://huggingface.co/Qwen/Qwen3-4B-GGUF
       license: Apache-2.0
-      endpoint: ${MEGHASTRA_QWEN_LOCAL_ENDPOINT:http://127.0.0.1:8085}
+      endpoint: ${MEGHASTRA_QWEN_LOCAL_ENDPOINT:${QWEN_SERVICE_URL:http://127.0.0.1:8085}}
       min-vram-gb: 3

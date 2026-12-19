@@ -2,19 +2,19 @@
 
 ## 1. Prerequisites & External Binary Layout
 
-All large AI model weights and portable observability/load-testing binaries are stored **outside the Git repository** under `C:\Users\MANIK MEHRA\.meghastra-models\` (never committed to Git):
+All large AI model weights and portable observability/load-testing binaries are stored **outside the Git repository** under `$HOME\.meghastra-models\` (never committed to Git):
 
-- **Grafana k6 (`v0.54.0`)**: `C:\Users\MANIK MEHRA\.meghastra-models\tools\k6\k6.exe`
-- **Prometheus (`v2.53.3`)**: `C:\Users\MANIK MEHRA\.meghastra-models\tools\prometheus\prometheus.exe`
+- **Grafana k6 (`v0.54.0`)**: `$HOME\.meghastra-models\tools\k6\k6.exe`
+- **Prometheus (`v2.53.3`)**: `$HOME\.meghastra-models\tools\prometheus\prometheus.exe`
 - **llama.cpp CUDA Server + Qwen3-4B Weights (Profile B Local Dev)**:
-  - Binary: `C:\Users\MANIK MEHRA\.meghastra-models\llama-cpp\...\llama-server.exe`
-  - Weights: `C:\Users\MANIK MEHRA\.meghastra-models\weights\Qwen3-4B-Q4_K_M.gguf`
+  - Binary: `$HOME\.meghastra-models\llama-cpp\...\llama-server.exe`
+  - Weights: `$HOME\.meghastra-models\weights\Qwen3-4B-Q4_K_M.gguf`
 
 ---
 
 ## 2. Exact Local Development Startup Commands (Windows PowerShell)
 
-Start each service in its own terminal from the repository root (`c:\Users\MANIK MEHRA\OneDrive\Desktop\site-export-1795499094148`):
+Start each service in its own terminal from the repository root:
 
 ### Terminal 1 — Local Qwen3-4B Inference Server on RTX 4050 (`:8085`)
 ```powershell

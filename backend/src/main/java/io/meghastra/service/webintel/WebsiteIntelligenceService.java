@@ -161,6 +161,21 @@ public class WebsiteIntelligenceService {
             .build();
   }
 
+  public boolean isCrawlerServiceHealthy() {
+    try {
+      HttpRequest req =
+          HttpRequest.newBuilder()
+              .uri(URI.create(crawlerBaseUrl + "/health"))
+              .timeout(Duration.ofSeconds(2))
+              .GET()
+              .build();
+      HttpResponse<String> res = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+      return res.statusCode() == 200;
+    } catch (Exception e) {
+      return false;
+    }
+  }
+
   /**
    * Defense-in-depth URL & SSRF validation enforced in Spring Boot BEFORE invoking FastAPI crawler.
    */
@@ -305,11 +320,17 @@ public class WebsiteIntelligenceService {
       persistCrawlerFindingsTransactionally(auditId, crawlerData);
 
     } catch (Exception crawlErr) {
-      log.warn("Website crawl failed for {}: {}", auditId, crawlErr.getMessage());
+      String errDetail =
+          crawlErr.getMessage() != null && !crawlErr.getMessage().isBlank()
+              ? crawlErr.getMessage()
+              : "Website Audit Crawler service ("
+                  + crawlerBaseUrl
+                  + ") is unreachable or not deployed. Verify CRAWLER_SERVICE_URL or use Entry B Manual Configuration.";
+      log.warn("Website crawl failed for {}: {}", auditId, errDetail);
       WebsiteAuditEntity failed = auditRepo.findById(auditId).orElse(audit);
       failed.setStatus("FAILED_CRAWL");
       failed.setCurrentStage("FAILED_CRAWL");
-      failed.setFailureReason(crawlErr.getMessage());
+      failed.setFailureReason(errDetail);
       failed.setUpdatedAt(Instant.now());
       auditRepo.save(failed);
       return;

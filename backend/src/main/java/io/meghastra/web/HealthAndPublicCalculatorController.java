@@ -1,9 +1,12 @@
 package io.meghastra.web;
 
+import io.meghastra.ai.ModelHealthService;
 import io.meghastra.domain.ScenarioEntity;
 import io.meghastra.repository.ScenarioRepository;
 import io.meghastra.security.CryptoTokenService;
 import io.meghastra.service.DeterministicCloudEngineService;
+import io.meghastra.service.sim.LoadTestAuthorizationAndWorkerService;
+import io.meghastra.service.webintel.WebsiteIntelligenceService;
 import java.sql.Connection;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -27,16 +30,25 @@ public class HealthAndPublicCalculatorController {
   private final ScenarioRepository scenarioRepo;
   private final CryptoTokenService tokenService;
   private final DataSource dataSource;
+  private final WebsiteIntelligenceService websiteIntelService;
+  private final ModelHealthService modelHealthService;
+  private final LoadTestAuthorizationAndWorkerService simWorkerService;
 
   public HealthAndPublicCalculatorController(
       DeterministicCloudEngineService engineService,
       ScenarioRepository scenarioRepo,
       CryptoTokenService tokenService,
-      DataSource dataSource) {
+      DataSource dataSource,
+      WebsiteIntelligenceService websiteIntelService,
+      ModelHealthService modelHealthService,
+      LoadTestAuthorizationAndWorkerService simWorkerService) {
     this.engineService = engineService;
     this.scenarioRepo = scenarioRepo;
     this.tokenService = tokenService;
     this.dataSource = dataSource;
+    this.websiteIntelService = websiteIntelService;
+    this.modelHealthService = modelHealthService;
+    this.simWorkerService = simWorkerService;
   }
 
   @GetMapping("/health")
@@ -48,11 +60,24 @@ public class HealthAndPublicCalculatorController {
       dbProduct = conn.getMetaData().getDatabaseProductName();
     } catch (Exception ignored) {
     }
+    boolean crawlerUp = websiteIntelService.isCrawlerServiceHealthy();
+    Map<String, Object> modelStatus = modelHealthService.getComprehensiveModelStatus();
+    boolean qwenUp = Boolean.TRUE.equals(modelStatus.get("available"));
+    Map<String, Object> simCaps = simWorkerService.getEngineRuntimeCapabilities();
+
     Map<String, Object> resp = new LinkedHashMap<>();
     resp.put("status", dbValid ? "UP" : "DEGRADED");
     resp.put("service", "MEGHASTRA Dual-Entry Cloud Intelligence API");
-    resp.put("version", "2.1.0");
+    resp.put("version", "2.2.0");
     resp.put("database", dbValid ? dbProduct + " (Connected)" : "Disconnected");
+    resp.put(
+        "subsystems",
+        Map.of(
+            "database", dbValid ? "UP" : "DOWN",
+            "websiteCrawler", crawlerUp ? "UP" : "UNAVAILABLE",
+            "qwenAiModel", qwenUp ? "UP (" + modelStatus.get("activeModelId") + ")" : "UNAVAILABLE (Fallback Ready)",
+            "grafanaK6Worker", Boolean.TRUE.equals(simCaps.get("k6Installed")) ? "READY" : "UNAVAILABLE (Mode A Only)",
+            "prometheusTelemetry", Boolean.TRUE.equals(simCaps.get("prometheusAvailable")) ? "UP" : "UNAVAILABLE"));
     resp.put("timestamp", Instant.now().toString());
     return resp;
   }

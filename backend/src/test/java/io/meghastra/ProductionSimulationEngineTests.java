@@ -108,6 +108,9 @@ class ProductionSimulationEngineTests {
     registry.add("meghastra.ai.active-profile", () -> "LOCAL_DEV");
     registry.add("meghastra.ai.max-retries", () -> "0");
     registry.add("meghastra.ai.local-dev.endpoint", () -> "http://127.0.0.1:" + qPort);
+    registry.add(
+        "meghastra.security.cors-allowed-origins",
+        () -> "http://localhost:*,http://127.0.0.1:*,https://app.meghastra.example");
   }
 
   @BeforeEach
@@ -598,6 +601,62 @@ class ProductionSimulationEngineTests {
     Map<String, Object> stoppedDto =
         objectMapper.readValue(stopRes.getBody(), new TypeReference<>() {});
     assertThat(stoppedDto.get("status")).isEqualTo("CANCELLED");
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void releaseReadinessCorsHealthAndMalformedPayloadGuardsAreVerified() throws Exception {
+    // 1. Verify /health reports subsystem map cleanly without exposing credentials
+    ResponseEntity<String> healthRes = rest.getForEntity(url("/health"), String.class);
+    assertThat(healthRes.getStatusCode()).isEqualTo(HttpStatus.OK);
+    Map<String, Object> health =
+        objectMapper.readValue(healthRes.getBody(), new TypeReference<>() {});
+    assertThat(health.get("status")).isEqualTo("UP");
+    assertThat(health.get("version")).isEqualTo("2.2.0");
+    Map<String, Object> subsystems = (Map<String, Object>) health.get("subsystems");
+    assertThat(subsystems)
+        .containsKeys(
+            "database",
+            "websiteCrawler",
+            "qwenAiModel",
+            "grafanaK6Worker",
+            "prometheusTelemetry");
+
+    // 2. Verify configurable CORS_ALLOWED_ORIGINS allows configured production origin & rejects untrusted origin
+    HttpHeaders allowedCors = new HttpHeaders();
+    allowedCors.set("Origin", "https://app.meghastra.example");
+    allowedCors.set("Access-Control-Request-Method", "POST");
+    ResponseEntity<String> corsOk =
+        rest.exchange(
+            url("/api/v1/public/simulations/capabilities"),
+            HttpMethod.OPTIONS,
+            new HttpEntity<>(allowedCors),
+            String.class);
+    assertThat(corsOk.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(corsOk.getHeaders().getFirst("Access-Control-Allow-Origin"))
+        .isEqualTo("https://app.meghastra.example");
+
+    HttpHeaders blockedCors = new HttpHeaders();
+    blockedCors.set("Origin", "https://untrusted-origin.attacker.org");
+    blockedCors.set("Access-Control-Request-Method", "POST");
+    ResponseEntity<String> corsBlocked =
+        rest.exchange(
+            url("/api/v1/public/simulations/capabilities"),
+            HttpMethod.OPTIONS,
+            new HttpEntity<>(blockedCors),
+            String.class);
+    assertThat(corsBlocked.getHeaders().getFirst("Access-Control-Allow-Origin")).isNull();
+
+    // 3. Verify malformed JSON returns clean 400 without stack trace leakage
+    HttpHeaders badJsonHdrs = publicHeaders("anon_malformed_json_tester_123456");
+    ResponseEntity<String> badJsonRes =
+        rest.postForEntity(
+            url("/api/v1/public/simulations/jobs"),
+            new HttpEntity<>("{malformed_json", badJsonHdrs),
+            String.class);
+    assertThat(badJsonRes.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    assertThat(badJsonRes.getBody()).contains("Malformed or invalid JSON");
+    assertThat(badJsonRes.getBody()).doesNotContain("JsonParseException");
   }
 
   private String login(String email, String password) throws Exception {

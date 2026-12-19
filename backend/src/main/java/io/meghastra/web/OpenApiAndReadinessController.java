@@ -53,9 +53,9 @@ public class OpenApiAndReadinessController {
     Map<String, Object> info =
         Map.of(
             "title", "MEGHASTRA Cloud Infrastructure Intelligence Platform API",
-            "version", "2.1.0",
+            "version", "2.2.0",
             "description",
-                "Production-grade modular monolith REST API powering Journey A (Public Cost Calculator & 5 Simulators) and Journey B (Authenticated Multi-Tenant IRM, FinOps, Provisioning, Monitoring, DevOps & AI Platform).");
+                "Production-grade modular monolith REST + SSE API powering Journey A (6-Phase Public Cost Calculator, Website Intelligence, Multi-Cloud Comparison & Simulation Engine) and Journey B (Authenticated Multi-Tenant IRM, FinOps, Provisioning, Monitoring, DevOps & AI Platform).");
 
     Map<String, Object> spec = new LinkedHashMap<>();
     spec.put("openapi", "3.0.3");
@@ -94,7 +94,14 @@ public class OpenApiAndReadinessController {
             Map.entry("/api/v1/incidents", Map.of("get", Map.of("summary", "List incidents"), "post", Map.of("summary", "Create incident"))),
             Map.entry("/api/v1/finops/budgets", Map.of("get", Map.of("summary", "List budgets"), "post", Map.of("summary", "Upsert budget"))),
             Map.entry("/api/v1/devops/webhooks/{provider}", Map.of("post", Map.of("summary", "Ingest HMAC-verified CI/CD webhook"))),
-            Map.entry("/api/v1/ai/chat", Map.of("post", Map.of("summary", "Context-grounded AI Operations Assistant")))));
+            Map.entry("/api/v1/ai/chat", Map.of("post", Map.of("summary", "Context-grounded AI Operations Assistant"))),
+            Map.entry("/api/v1/public/website-intelligence/audits", Map.of("get", Map.of("summary", "List public website audits"), "post", Map.of("summary", "Start SSRF-guarded website audit"))),
+            Map.entry("/api/v1/public/simulations/profiles", Map.of("get", Map.of("summary", "List 8 built-in workload profiles"))),
+            Map.entry("/api/v1/public/simulations/jobs", Map.of("get", Map.of("summary", "List simulation jobs"), "post", Map.of("summary", "Create Mode A or Mode B k6 simulation job"))),
+            Map.entry("/api/v1/public/simulations/jobs/{jobId}/stream", Map.of("get", Map.of("summary", "Live SSE simulation telemetry stream"))),
+            Map.entry("/api/v1/public/simulations/jobs/{jobId}/stop", Map.of("post", Map.of("summary", "Emergency STOP active k6 worker"))),
+            Map.entry("/api/v1/public/simulations/comparisons", Map.of("post", Map.of("summary", "Side-by-side multi-cloud comparison"))),
+            Map.entry("/api/v1/public/simulations/reports/combined-pdf", Map.of("post", Map.of("summary", "Export combined multi-phase PDF report")))));
     return spec;
   }
 }

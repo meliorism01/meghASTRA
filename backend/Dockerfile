@@ -10,7 +10,7 @@ RUN mvn clean package -DskipTests -B
 # Stage 2: Minimal Hardened Non-Root Runtime (Java 21 JRE)
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
-RUN addgroup -S meghastra && adduser -S meghastra -G meghastra && mkdir -p /app/data && chown -R meghastra:meghastra /app
+RUN apk add --no-cache ca-certificates wget && addgroup -S meghastra && adduser -S meghastra -G meghastra && mkdir -p /app/data && chown -R meghastra:meghastra /app
 USER meghastra
 
 COPY --from=builder /workspace/target/meghastra-backend-2.0.0.jar /app/app.jar

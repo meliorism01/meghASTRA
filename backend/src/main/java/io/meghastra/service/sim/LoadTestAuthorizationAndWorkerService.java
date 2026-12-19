@@ -138,11 +138,9 @@ public class LoadTestAuthorizationAndWorkerService {
       ObjectMapper objectMapper,
       MeterRegistry meterRegistry,
       @Qualifier("websiteAuditExecutor") Executor simExecutor,
-      @Value("${meghastra.simulation.k6-binary-path:C:/Users/MANIK MEHRA/.meghastra-models/tools/k6/k6.exe}")
-          String k6BinaryPath,
+      @Value("${meghastra.simulation.k6-binary-path:}") String k6BinaryPath,
       @Value("${meghastra.simulation.prometheus-url:http://127.0.0.1:9090}") String prometheusUrl,
-      @Value("${meghastra.simulation.worker-dir:C:/Users/MANIK MEHRA/.meghastra-models/sim-workers}")
-          String workerBaseDir,
+      @Value("${meghastra.simulation.worker-dir:}") String workerBaseDir,
       @Value("${meghastra.simulation.max-concurrent-jobs:2}") int maxConcurrentJobs,
       @Value("${meghastra.simulation.public-max-vus:15}") int publicMaxVus,
       @Value("${meghastra.simulation.public-max-rps:60}") int publicMaxRps,
@@ -163,9 +161,9 @@ public class LoadTestAuthorizationAndWorkerService {
     this.inferenceService = inferenceService;
     this.objectMapper = objectMapper;
     this.simExecutor = simExecutor;
-    this.k6BinaryPath = k6BinaryPath;
+    this.k6BinaryPath = resolveK6BinaryPath(k6BinaryPath);
     this.prometheusUrl = prometheusUrl.replaceAll("/+$", "");
-    this.workerBaseDir = workerBaseDir;
+    this.workerBaseDir = resolveWorkerBaseDir(workerBaseDir);
     this.maxConcurrentJobs = maxConcurrentJobs;
     this.publicMaxVus = publicMaxVus;
     this.publicMaxRps = publicMaxRps;
@@ -421,6 +419,12 @@ public class LoadTestAuthorizationAndWorkerService {
     // --- MODE B: REAL GRAFANA k6 HTTP LOAD TEST ---
     if (!"REAL_HTTP_K6".equals(mode)) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported simulationMode: " + mode);
+    }
+
+    if (!new File(k6BinaryPath).exists()) {
+      throw new ResponseStatusException(
+          HttpStatus.SERVICE_UNAVAILABLE,
+          "Grafana k6 worker binary is not installed on this server host. Mode A Theoretical Simulation remains 100% operational.");
     }
 
     if (activeProcesses.size() >= maxConcurrentJobs) {
@@ -1794,5 +1798,43 @@ public class LoadTestAuthorizationAndWorkerService {
 
   private static double round2(double v) {
     return Math.round(v * 100.0) / 100.0;
+  }
+
+  private static String resolveK6BinaryPath(String configured) {
+    if (configured != null && !configured.isBlank() && new File(configured.trim()).exists()) {
+      return configured.trim();
+    }
+    String home = System.getProperty("user.home", "");
+    List<Path> candidates =
+        new ArrayList<>(
+            List.of(
+                Path.of(home, ".meghastra-models", "tools", "k6", "k6.exe"),
+                Path.of(home, ".meghastra-models", "tools", "k6", "k6"),
+                Path.of("/usr/local/bin/k6"),
+                Path.of("/usr/bin/k6"),
+                Path.of("/bin/k6")));
+    String sysPath = System.getenv("PATH");
+    if (sysPath != null) {
+      for (String dir : sysPath.split(File.pathSeparator)) {
+        if (dir == null || dir.isBlank()) continue;
+        candidates.add(Path.of(dir.trim(), "k6.exe"));
+        candidates.add(Path.of(dir.trim(), "k6"));
+      }
+    }
+    for (Path p : candidates) {
+      if (Files.isRegularFile(p)) {
+        return p.toAbsolutePath().toString();
+      }
+    }
+    return configured != null && !configured.isBlank() ? configured.trim() : "k6";
+  }
+
+  private static String resolveWorkerBaseDir(String configured) {
+    if (configured != null && !configured.isBlank()) {
+      return configured.trim();
+    }
+    return Path.of(System.getProperty("java.io.tmpdir", "."), "meghastra-sim-workers")
+        .toAbsolutePath()
+        .toString();
   }
 }
