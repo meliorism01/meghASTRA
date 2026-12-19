@@ -1,57 +1,64 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { ProtectedPlatformRoute } from '@/components/auth/ProtectedPlatformRoute';
 import { AppErrorBoundary } from '@/components/common/UIPrimitives';
 import { AppShell } from '@/components/layout/AppShell';
 
-// Overview
+// Public Dual-Entry Landing + Journey A Standalone Calculator + Revocable Share View
+import { LandingPage } from '@/pages/public/LandingPage';
+import { PublicCalculatorPage } from '@/pages/public/PublicCalculatorPage';
+import { SharedScenarioViewPage } from '@/pages/public/SharedScenarioViewPage';
+
+// Authentication Suite (Journey B Gate)
+import {
+  ForgotAndResetPasswordPage,
+  LoginPage,
+  RegisterPage,
+} from '@/pages/auth/AuthPages';
+
+// Authenticated Platform Modules (Journey B)
 import { CommandCenterPage } from '@/pages/overview/CommandCenterPage';
 import { WorkspaceOverviewPage } from '@/pages/overview/WorkspaceOverviewPage';
 
-// Design
 import { WorkloadIntelligencePage } from '@/pages/design/WorkloadIntelligencePage';
 import { ArchitectureDesignerPage } from '@/pages/design/ArchitectureDesignerPage';
 import { ResourceRecommendationsPage } from '@/pages/design/ResourceRecommendationsPage';
 import { ArchitectureExplorerPage } from '@/pages/design/ArchitectureExplorerPage';
 
-// Simulate
 import { WorkloadSimulatorPage } from '@/pages/simulate/WorkloadSimulatorPage';
 import { AutoscalingSimulatorPage } from '@/pages/simulate/AutoscalingSimulatorPage';
 import { PerformanceSimulatorPage } from '@/pages/simulate/PerformanceSimulatorPage';
 import { FailureSimulatorPage } from '@/pages/simulate/FailureSimulatorPage';
+import { CapacityPlanningPage } from '@/pages/simulate/CapacityPlanningPage';
 import { ScenarioComparisonPage } from '@/pages/simulate/ScenarioComparisonPage';
 
-// Operate
 import { InfrastructurePage } from '@/pages/operate/InfrastructurePage';
 import { ResourceProvisioningPage } from '@/pages/operate/ResourceProvisioningPage';
 import { DeploymentOrchestrationPage } from '@/pages/operate/DeploymentOrchestrationPage';
 import { AutoscalingPoliciesPage } from '@/pages/operate/AutoscalingPoliciesPage';
 import { CloudIntegrationsPage } from '@/pages/operate/CloudIntegrationsPage';
 
-// Monitor
 import { InfrastructureMonitoringPage } from '@/pages/monitor/InfrastructureMonitoringPage';
 import { ApplicationMonitoringPage } from '@/pages/monitor/ApplicationMonitoringPage';
 import { ServiceHealthPage } from '@/pages/monitor/ServiceHealthPage';
 import { IncidentManagementPage } from '@/pages/monitor/IncidentManagementPage';
 
-// FinOps
 import { CostOverviewPage } from '@/pages/finops/CostOverviewPage';
 import { CostExplorerPage } from '@/pages/finops/CostExplorerPage';
 import { BudgetManagementPage } from '@/pages/finops/BudgetManagementPage';
 import { CostForecastingPage } from '@/pages/finops/CostForecastingPage';
 import { OptimizationRecommendationsPage } from '@/pages/finops/OptimizationRecommendationsPage';
 
-// DevOps Intelligence
 import { CiCdPipelinesPage } from '@/pages/devops/CiCdPipelinesPage';
 import { BuildDeploymentMonitoringPage } from '@/pages/devops/BuildDeploymentMonitoringPage';
 import { FailureAnalysisPage } from '@/pages/devops/FailureAnalysisPage';
 import { AiModelDeploymentPage } from '@/pages/devops/AiModelDeploymentPage';
 
-// Intelligence
 import { AiOperationsAssistantPage } from '@/pages/intelligence/AiOperationsAssistantPage';
 import { RecommendationsHubPage } from '@/pages/intelligence/RecommendationsHubPage';
 import { AuditLogsPage } from '@/pages/intelligence/AuditLogsPage';
 
-// Workspace
+import { OrganizationErpPage } from '@/pages/enterprise/OrganizationErpPage';
 import { ProjectsPage } from '@/pages/workspace/ProjectsPage';
 import { SavedScenariosPage } from '@/pages/workspace/SavedScenariosPage';
 import { TeamMembersPage } from '@/pages/workspace/TeamMembersPage';
@@ -62,66 +69,139 @@ export function App() {
     <AppErrorBoundary>
       <BrowserRouter>
         <Routes>
-          <Route element={<AppShell />}>
-            <Route index element={<Navigate to="/overview/command-center" replace />} />
+          {/* =================================================================
+              PUBLIC DUAL-ENTRY LANDING PAGE & JOURNEY A (NO AUTH REQUIRED)
+             ================================================================= */}
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/calculator" element={<PublicCalculatorPage />} />
+          <Route path="/share/:shareToken" element={<SharedScenarioViewPage />} />
 
-            {/* Overview */}
-            <Route path="/overview/command-center" element={<CommandCenterPage />} />
-            <Route path="/overview/workspace" element={<WorkspaceOverviewPage />} />
+          {/* =================================================================
+              PLATFORM AUTHENTICATION FLOWS
+             ================================================================= */}
+          <Route path="/auth/login" element={<LoginPage />} />
+          <Route path="/auth/register" element={<RegisterPage />} />
+          <Route path="/auth/forgot-password" element={<ForgotAndResetPasswordPage />} />
+          <Route path="/auth/reset-password" element={<ForgotAndResetPasswordPage />} />
 
-            {/* CloudWise Design */}
-            <Route path="/design/workload" element={<WorkloadIntelligencePage />} />
-            <Route path="/design/architecture" element={<ArchitectureDesignerPage />} />
-            <Route path="/design/recommendations" element={<ResourceRecommendationsPage />} />
-            <Route path="/design/explorer" element={<ArchitectureExplorerPage />} />
+          {/* =================================================================
+              JOURNEY B: PROTECTED FULL MEGHASTRA PLATFORM (/platform/*)
+             ================================================================= */}
+          <Route element={<ProtectedPlatformRoute />}>
+            <Route element={<AppShell />}>
+              <Route
+                path="/platform"
+                element={<Navigate to="/platform/overview/command-center" replace />}
+              />
 
-            {/* CloudWise Simulate */}
-            <Route path="/simulate/workload" element={<WorkloadSimulatorPage />} />
-            <Route path="/simulate/autoscaling" element={<AutoscalingSimulatorPage />} />
-            <Route path="/simulate/performance" element={<PerformanceSimulatorPage />} />
-            <Route path="/simulate/failure" element={<FailureSimulatorPage />} />
-            <Route path="/simulate/compare" element={<ScenarioComparisonPage />} />
+              {/* Overview */}
+              <Route path="/platform/overview/command-center" element={<CommandCenterPage />} />
+              <Route path="/platform/overview/workspace" element={<WorkspaceOverviewPage />} />
 
-            {/* CloudWise Operate */}
-            <Route path="/operate/infrastructure" element={<InfrastructurePage />} />
-            <Route path="/operate/provisioning" element={<ResourceProvisioningPage />} />
-            <Route path="/operate/orchestration" element={<DeploymentOrchestrationPage />} />
-            <Route path="/operate/autoscaling-policies" element={<AutoscalingPoliciesPage />} />
-            <Route path="/operate/integrations" element={<CloudIntegrationsPage />} />
+              {/* Infrastructure Intelligence */}
+              <Route path="/platform/design/workload" element={<WorkloadIntelligencePage />} />
+              <Route path="/platform/design/architecture" element={<ArchitectureDesignerPage />} />
+              <Route
+                path="/platform/design/recommendations"
+                element={<ResourceRecommendationsPage />}
+              />
+              <Route path="/platform/design/explorer" element={<ArchitectureExplorerPage />} />
 
-            {/* CloudWise Monitor */}
-            <Route path="/monitor/infrastructure" element={<InfrastructureMonitoringPage />} />
-            <Route path="/monitor/application" element={<ApplicationMonitoringPage />} />
-            <Route path="/monitor/service-health" element={<ServiceHealthPage />} />
-            <Route path="/monitor/incidents" element={<IncidentManagementPage />} />
+              {/* Simulation */}
+              <Route path="/platform/simulate/workload" element={<WorkloadSimulatorPage />} />
+              <Route
+                path="/platform/simulate/autoscaling"
+                element={<AutoscalingSimulatorPage />}
+              />
+              <Route
+                path="/platform/simulate/performance"
+                element={<PerformanceSimulatorPage />}
+              />
+              <Route path="/platform/simulate/failure" element={<FailureSimulatorPage />} />
+              <Route path="/platform/simulate/capacity" element={<CapacityPlanningPage />} />
+              <Route path="/platform/simulate/compare" element={<ScenarioComparisonPage />} />
 
-            {/* CloudWise FinOps */}
-            <Route path="/finops/overview" element={<CostOverviewPage />} />
-            <Route path="/finops/explorer" element={<CostExplorerPage />} />
-            <Route path="/finops/budgets" element={<BudgetManagementPage />} />
-            <Route path="/finops/forecasting" element={<CostForecastingPage />} />
-            <Route path="/finops/recommendations" element={<OptimizationRecommendationsPage />} />
+              {/* Cloud Operations */}
+              <Route path="/platform/operate/infrastructure" element={<InfrastructurePage />} />
+              <Route
+                path="/platform/operate/provisioning"
+                element={<ResourceProvisioningPage />}
+              />
+              <Route
+                path="/platform/operate/orchestration"
+                element={<DeploymentOrchestrationPage />}
+              />
+              <Route
+                path="/platform/operate/autoscaling-policies"
+                element={<AutoscalingPoliciesPage />}
+              />
+              <Route
+                path="/platform/operate/integrations"
+                element={<CloudIntegrationsPage />}
+              />
 
-            {/* DevOps Intelligence */}
-            <Route path="/devops/pipelines" element={<CiCdPipelinesPage />} />
-            <Route path="/devops/builds" element={<BuildDeploymentMonitoringPage />} />
-            <Route path="/devops/failure-analysis" element={<FailureAnalysisPage />} />
-            <Route path="/devops/ai-models" element={<AiModelDeploymentPage />} />
+              {/* Monitoring */}
+              <Route
+                path="/platform/monitor/infrastructure"
+                element={<InfrastructureMonitoringPage />}
+              />
+              <Route
+                path="/platform/monitor/application"
+                element={<ApplicationMonitoringPage />}
+              />
+              <Route path="/platform/monitor/service-health" element={<ServiceHealthPage />} />
+              <Route path="/platform/monitor/incidents" element={<IncidentManagementPage />} />
 
-            {/* Intelligence */}
-            <Route path="/intelligence/assistant" element={<AiOperationsAssistantPage />} />
-            <Route path="/intelligence/recommendations" element={<RecommendationsHubPage />} />
-            <Route path="/intelligence/audit-logs" element={<AuditLogsPage />} />
+              {/* FinOps */}
+              <Route path="/platform/finops/overview" element={<CostOverviewPage />} />
+              <Route path="/platform/finops/explorer" element={<CostExplorerPage />} />
+              <Route path="/platform/finops/budgets" element={<BudgetManagementPage />} />
+              <Route path="/platform/finops/forecasting" element={<CostForecastingPage />} />
+              <Route
+                path="/platform/finops/recommendations"
+                element={<OptimizationRecommendationsPage />}
+              />
 
-            {/* Workspace */}
-            <Route path="/workspace/projects" element={<ProjectsPage />} />
-            <Route path="/workspace/scenarios" element={<SavedScenariosPage />} />
-            <Route path="/workspace/integrations" element={<CloudIntegrationsPage />} />
-            <Route path="/workspace/team" element={<TeamMembersPage />} />
-            <Route path="/workspace/settings" element={<SettingsPage />} />
+              {/* DevOps Intelligence */}
+              <Route path="/platform/devops/pipelines" element={<CiCdPipelinesPage />} />
+              <Route
+                path="/platform/devops/builds"
+                element={<BuildDeploymentMonitoringPage />}
+              />
+              <Route
+                path="/platform/devops/failure-analysis"
+                element={<FailureAnalysisPage />}
+              />
+              <Route path="/platform/devops/ai-models" element={<AiModelDeploymentPage />} />
 
-            <Route path="*" element={<Navigate to="/overview/command-center" replace />} />
+              {/* AI Intelligence */}
+              <Route
+                path="/platform/intelligence/assistant"
+                element={<AiOperationsAssistantPage />}
+              />
+              <Route
+                path="/platform/intelligence/recommendations"
+                element={<RecommendationsHubPage />}
+              />
+              <Route path="/platform/intelligence/audit-logs" element={<AuditLogsPage />} />
+
+              {/* Enterprise & Business Management */}
+              <Route
+                path="/platform/enterprise/organization"
+                element={<OrganizationErpPage />}
+              />
+              <Route path="/platform/workspace/projects" element={<ProjectsPage />} />
+              <Route path="/platform/workspace/scenarios" element={<SavedScenariosPage />} />
+              <Route
+                path="/platform/workspace/integrations"
+                element={<CloudIntegrationsPage />}
+              />
+              <Route path="/platform/workspace/team" element={<TeamMembersPage />} />
+              <Route path="/platform/workspace/settings" element={<SettingsPage />} />
+            </Route>
           </Route>
+
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
     </AppErrorBoundary>
