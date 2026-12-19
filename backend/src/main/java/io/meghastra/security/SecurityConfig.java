@@ -95,10 +95,16 @@ public class SecurityConfig {
             "X-Project-Id",
             "X-Anonymous-Owner-Key",
             "X-Correlation-Id",
+            "X-API-Key",
+            "Idempotency-Key",
             "X-Hub-Signature-256",
             "X-Gitlab-Token"));
     cfg.setExposedHeaders(
-        List.of("X-RateLimit-Limit", "X-RateLimit-Remaining", "X-Correlation-Id"));
+        List.of(
+            "X-RateLimit-Limit",
+            "X-RateLimit-Remaining",
+            "X-Correlation-Id",
+            "Content-Disposition"));
     cfg.setAllowCredentials(true);
     UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
     source.registerCorsConfiguration("/**", cfg);
