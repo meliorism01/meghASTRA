@@ -1,12 +1,33 @@
 import React, { useState } from 'react';
-import { KeyRound, Plug, ShieldCheck, X } from 'lucide-react';
+import { KeyRound, Plug, RefreshCw, ShieldCheck, X } from 'lucide-react';
 import { NoticeBanner, PageHeader, StatusPill } from '@/components/common/UIPrimitives';
 import { useCloudWiseStore } from '@/store/useCloudWiseStore';
 import { CloudIntegrationItem } from '@/types/infrastructure';
 
 export function CloudIntegrationsPage() {
-  const { integrations } = useCloudWiseStore();
+  const { integrations, verifyCloudIntegration } = useCloudWiseStore();
   const [configuring, setConfiguring] = useState<CloudIntegrationItem | null>(null);
+  const [probing, setProbing] = useState(false);
+  const [probeResult, setProbeResult] = useState<{
+    liveCredentialsPresent: boolean;
+    missingEnvironmentVariables: string[];
+    status: string;
+  } | null>(null);
+  const [probeError, setProbeError] = useState<string | null>(null);
+
+  const handleVerifyHandshake = async () => {
+    if (!configuring) return;
+    setProbing(true);
+    setProbeError(null);
+    try {
+      const res = await verifyCloudIntegration(configuring.id);
+      setProbeResult(res);
+    } catch (err) {
+      setProbeError(err instanceof Error ? err.message : 'Handshake probe failed.');
+    } finally {
+      setProbing(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -18,7 +39,7 @@ export function CloudIntegrationsPage() {
       />
 
       <NoticeBanner title="Connection Integrity Guarantee" tone="info">
-        MEGHASTRA never marks an external cloud or CI/CD provider as <strong>Connected</strong> without verified API credentials and a successful handshake. Unconfigured providers remain clearly labeled <code>Not Connected</code> or <code>Sandbox Simulated</code>.
+        MEGHASTRA never marks an external cloud or CI/CD provider as <strong>Connected</strong> without verified API credentials and a successful backend handshake. Unconfigured providers remain clearly labeled <code>Not Connected (Blocked by External Credentials)</code> or <code>Sandbox Local</code>.
       </NoticeBanner>
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -77,10 +98,14 @@ export function CloudIntegrationsPage() {
             </div>
 
             <button
-              onClick={() => setConfiguring(intg)}
+              onClick={() => {
+                setConfiguring(intg);
+                setProbeResult(null);
+                setProbeError(null);
+              }}
               className="w-full py-2 rounded-lg border border-[#CFE8FF] bg-[#F6F9FC] hover:bg-[#EAF4FF] text-xs font-semibold text-[#0A2540]"
             >
-              Configure Connector
+              Configure &amp; Verify Connector
             </button>
           </div>
         ))}
@@ -126,9 +151,43 @@ export function CloudIntegrationsPage() {
                   {configuring.endpointHint}
                 </div>
               </div>
+
+              {probeResult && (
+                <div
+                  className={`p-3 rounded-lg border ${
+                    probeResult.liveCredentialsPresent
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                      : 'bg-amber-50 border-amber-200 text-amber-900'
+                  }`}
+                >
+                  <div className="font-bold">
+                    Backend Verification Result: {probeResult.status.toUpperCase()}
+                  </div>
+                  {!probeResult.liveCredentialsPresent &&
+                    probeResult.missingEnvironmentVariables.length > 0 && (
+                      <div className="mt-1 font-mono text-[11px]">
+                        Missing env vars: {probeResult.missingEnvironmentVariables.join(', ')}
+                      </div>
+                    )}
+                </div>
+              )}
+
+              {probeError && (
+                <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800">
+                  {probeError}
+                </div>
+              )}
             </div>
 
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-between gap-2 pt-1">
+              <button
+                onClick={handleVerifyHandshake}
+                disabled={probing}
+                className="px-3.5 py-1.5 rounded-lg border border-[#2459C9] text-[#2459C9] hover:bg-[#EAF4FF] text-xs font-semibold inline-flex items-center gap-1.5"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${probing ? 'animate-spin' : ''}`} />
+                {probing ? 'Verifying...' : 'Verify Backend Credentials'}
+              </button>
               <button
                 onClick={() => setConfiguring(null)}
                 className="cw-btn-primary px-4 py-1.5 rounded-lg text-xs font-semibold"

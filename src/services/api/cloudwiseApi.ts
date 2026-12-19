@@ -1,18 +1,25 @@
 import {
+  AiModelDeploymentItem,
   ApprovalOperationRequest,
   ArchitectureDefinition,
+  AuditLogEntry,
   AutoscalingSimulationSummary,
   BackendHealthResponse,
   BudgetItem,
   CiCdPipelineItem,
+  CloudIntegrationItem,
   CostOptionBreakdown,
   EstimateApiRequest,
   EstimateApiResponse,
+  IncidentItem,
   InfrastructureResource,
+  OptimizationHistoryEntry,
   PlatformRecommendationItem,
-  SavedScenario,
   ScalingPolicyConfig,
+  TeamMemberItem,
   WorkloadConfig,
+  WorkspaceEntity,
+  WorkspaceProject,
 } from '@/types/infrastructure';
 
 export type ApiErrorKind =
@@ -75,17 +82,32 @@ export function setConfiguredApiBaseUrl(url: string): void {
   }
 }
 
-function getAuthHeaders(workspaceId?: string, projectId?: string): Record<string, string> {
-  const headers: Record<string, string> = {};
+function resolveAccessToken(): string | null {
   try {
-    const token =
-      localStorage.getItem(STORAGE_TOKEN_KEY) ||
-      (import.meta.env.VITE_API_AUTH_TOKEN as string | undefined);
-    if (token && token.trim()) {
-      headers.Authorization = `Bearer ${token.trim()}`;
+    const direct = localStorage.getItem(STORAGE_TOKEN_KEY);
+    if (direct && direct.trim()) return direct.trim();
+
+    const persistedSession = localStorage.getItem('meghastra-auth-session-v2');
+    if (persistedSession) {
+      const parsed = JSON.parse(persistedSession) as {
+        state?: { accessToken?: string | null };
+      };
+      if (parsed?.state?.accessToken) {
+        return parsed.state.accessToken;
+      }
     }
   } catch {
     // ignore
+  }
+  const envToken = import.meta.env.VITE_API_AUTH_TOKEN as string | undefined;
+  return envToken ? envToken.trim() : null;
+}
+
+function getAuthHeaders(workspaceId?: string, projectId?: string): Record<string, string> {
+  const headers: Record<string, string> = {};
+  const token = resolveAccessToken();
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
   }
   if (workspaceId) headers['X-Workspace-Id'] = workspaceId;
   if (projectId) headers['X-Project-Id'] = projectId;
@@ -95,7 +117,7 @@ function getAuthHeaders(workspaceId?: string, projectId?: string): Record<string
 async function fetchWithTimeout(
   url: string,
   options: RequestInit = {},
-  timeoutMs = 5000
+  timeoutMs = 6000
 ): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -117,11 +139,21 @@ async function fetchWithTimeout(
       );
     }
     throw new ApiRequestError(
-      `Unable to reach MEGHASTRA backend at ${url}. Operating in local deterministic Simulation Mode.`,
+      `Unable to reach MEGHASTRA backend at ${url}.`,
       'network'
     );
   } finally {
     clearTimeout(timer);
+  }
+}
+
+function extractBackendMessage(rawText: string, fallback: string): string {
+  if (!rawText) return fallback;
+  try {
+    const parsed = JSON.parse(rawText) as { message?: string; error?: string };
+    return parsed.message || parsed.error || fallback;
+  } catch {
+    return fallback;
   }
 }
 
@@ -147,38 +179,41 @@ export async function requestJson<TResponse>(
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
       headers: getAuthHeaders(options.workspaceId, options.projectId),
     },
-    options.timeoutMs ?? 5500
+    options.timeoutMs ?? 6500
   );
   const latencyMs = Math.round(performance.now() - start);
   const rawText = await res.text();
 
   if (res.status === 401 || res.status === 403) {
     throw new ApiRequestError(
-      `Authentication / tenant authorization failed (HTTP ${res.status}) on ${path}.`,
+      extractBackendMessage(
+        rawText,
+        `Authorization failed (HTTP ${res.status}) on ${path}.`
+      ),
       'auth',
       res.status,
       rawText
     );
   }
 
-  if (res.status === 400 || res.status === 422) {
-    let details: unknown = rawText;
-    try {
-      details = JSON.parse(rawText);
-    } catch {
-      // keep raw
-    }
+  if (res.status === 400 || res.status === 422 || res.status === 409) {
     throw new ApiRequestError(
-      `Validation rejected by backend (HTTP ${res.status}) on ${path}.`,
+      extractBackendMessage(
+        rawText,
+        `Request rejected by backend (HTTP ${res.status}) on ${path}.`
+      ),
       'validation',
       res.status,
-      details
+      rawText
     );
   }
 
   if (!res.ok) {
     throw new ApiRequestError(
-      `Backend error (HTTP ${res.status} ${res.statusText}) from ${path}.`,
+      extractBackendMessage(
+        rawText,
+        `Backend error (HTTP ${res.status} ${res.statusText}) from ${path}.`
+      ),
       'server',
       res.status,
       rawText
@@ -222,17 +257,9 @@ export async function checkBackendHealth(customBaseUrl?: string): Promise<{
   const res = await fetchWithTimeout(endpoint, { method: 'GET' }, 4000);
   const latencyMs = Math.round(performance.now() - start);
 
-  if (res.status === 401 || res.status === 403) {
-    throw new ApiRequestError(
-      `Health endpoint requires authentication (HTTP ${res.status}).`,
-      'auth',
-      res.status
-    );
-  }
-
   if (!res.ok) {
     throw new ApiRequestError(
-      `Health endpoint returned HTTP ${res.status} (${res.statusText || 'Error'})`,
+      `Health endpoint returned HTTP ${res.status}`,
       res.status >= 500 ? 'server' : 'validation',
       res.status
     );
@@ -240,11 +267,7 @@ export async function checkBackendHealth(customBaseUrl?: string): Promise<{
 
   const text = await res.text();
   if (!text || !text.trim()) {
-    throw new ApiRequestError(
-      'Backend /health returned an empty response body.',
-      'empty',
-      res.status
-    );
+    throw new ApiRequestError('Backend /health returned an empty response body.', 'empty', res.status);
   }
 
   let parsed: BackendHealthResponse;
@@ -263,8 +286,8 @@ export async function checkBackendHealth(customBaseUrl?: string): Promise<{
 }
 
 /**
- * Mandatory API: POST /api/estimate
- * Never substitutes fake data on failure — throws typed ApiRequestError so UI renders transparent error state.
+ * Mandatory API: POST /api/estimate (and /api/v1/public/calculator/estimate)
+ * Never substitutes fake data on failure — throws typed ApiRequestError.
  */
 export async function submitBackendEstimate(
   workload: WorkloadConfig,
@@ -306,7 +329,7 @@ export async function submitBackendEstimate(
   };
 
   const { data, latencyMs, endpoint } = await requestJson<EstimateApiResponse>(
-    '/api/estimate',
+    '/api/v1/public/calculator/estimate',
     {
       method: 'POST',
       body: requestPayload,
@@ -324,52 +347,231 @@ export async function submitBackendEstimate(
 }
 
 /* ============================================================================
-   12 Modular Domain API Service Clients (Spring Boot + FastAPI Contracts)
+   Complete Modular Backend Domain API Service Clients (/api/v1/*)
    ============================================================================ */
 
-export const workloadApi = {
-  list: (workspaceId: string) =>
-    requestJson<WorkloadConfig[]>('/api/v1/workloads', { workspaceId }),
-  get: (workloadId: string, workspaceId: string) =>
-    requestJson<WorkloadConfig>(`/api/v1/workloads/${encodeURIComponent(workloadId)}`, {
-      workspaceId,
-    }),
-  save: (workload: WorkloadConfig, workspaceId: string, projectId: string) =>
-    requestJson<WorkloadConfig>('/api/v1/workloads', {
+export interface BackendScenarioRecord {
+  id: string;
+  name: string;
+  description: string;
+  workspaceId?: string;
+  visibility: string;
+  shareToken?: string | null;
+  shareRevoked?: boolean;
+  recommendedModel: string;
+  deploymentModel: string;
+  estimatedMonthlyInr: number;
+  workloadJson: string;
+  architectureJson?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MonitoringMetricPointRecord {
+  id: string;
+  projectId: string;
+  metricTimeLabel: string;
+  cpuPct: number;
+  memoryPct: number;
+  diskIops: number;
+  networkMbps: number;
+  requestRps: number;
+  errorRatePct: number;
+  p95LatencyMs: number;
+  provenance: 'ACTUAL_INGESTED' | 'SIMULATED' | 'DEMO_SEEDED' | string;
+}
+
+export interface PlatformBootstrapPayload {
+  workspaces: WorkspaceEntity[];
+  projects: WorkspaceProject[];
+  activeWorkspaceId: string;
+  activeProjectId: string;
+  workload: WorkloadConfig;
+  architecture: ArchitectureDefinition;
+  scenarios: BackendScenarioRecord[];
+  recommendations: PlatformRecommendationItem[];
+  approvals: ApprovalOperationRequest[];
+  integrations: Array<CloudIntegrationItem & { providerKey?: string }>;
+  pipelines: CiCdPipelineItem[];
+  aiModels: AiModelDeploymentItem[];
+  incidents: IncidentItem[];
+  budgets: BudgetItem[];
+  optimizationHistory: OptimizationHistoryEntry[];
+  monitoring: {
+    provenance: string;
+    points: MonitoringMetricPointRecord[];
+  };
+  teamMembers: Array<TeamMemberItem & { enterpriseRole?: string }>;
+  auditLogs: AuditLogEntry[];
+}
+
+export const platformBootstrapApi = {
+  bootstrap: (projectId?: string) =>
+    requestJson<PlatformBootstrapPayload>(
+      projectId
+        ? `/api/v1/platform/bootstrap?projectId=${encodeURIComponent(projectId)}`
+        : '/api/v1/platform/bootstrap'
+    ),
+};
+
+export const workspaceApi = {
+  list: () => requestJson<WorkspaceEntity[]>('/api/v1/workspaces'),
+  create: (name: string, environment = 'Production') =>
+    requestJson<{ id: string; name: string; slug: string; environment: string }>(
+      '/api/v1/workspaces',
+      {
+        method: 'POST',
+        body: { name, environment },
+      }
+    ),
+};
+
+export const projectApi = {
+  list: (workspaceId?: string) =>
+    requestJson<WorkspaceProject[]>(
+      workspaceId
+        ? `/api/v1/projects?workspaceId=${encodeURIComponent(workspaceId)}`
+        : '/api/v1/projects'
+    ),
+  create: (payload: {
+    workspaceId: string;
+    name: string;
+    region: string;
+    monthlyBudgetInr: number;
+    description: string;
+    environment?: string;
+  }) =>
+    requestJson<{
+      id: string;
+      workspaceId: string;
+      name: string;
+      slug: string;
+      environment: string;
+      region: string;
+      monthlyBudgetInr: number;
+      monthlySpendInr: number;
+      resourceCount: number;
+      description: string;
+    }>('/api/v1/projects', {
       method: 'POST',
-      body: workload,
-      workspaceId,
-      projectId,
+      body: payload,
     }),
 };
 
-export const architectureApi = {
-  getBlueprint: (projectId: string, workspaceId: string) =>
-    requestJson<ArchitectureDefinition>(
-      `/api/v1/architectures/${encodeURIComponent(projectId)}`,
-      { workspaceId, projectId }
-    ),
-  saveBlueprint: (
+export const workloadApi = {
+  templates: () => requestJson<WorkloadConfig[]>('/api/v1/workloads/templates'),
+  get: (projectId: string, workspaceId?: string) =>
+    requestJson<WorkloadConfig>(`/api/v1/workloads/${encodeURIComponent(projectId)}`, {
+      workspaceId,
+      projectId,
+    }),
+  save: (
     projectId: string,
-    architecture: ArchitectureDefinition,
-    workspaceId: string
+    workload: Partial<WorkloadConfig>,
+    regenerateIrm = true,
+    workspaceId?: string
   ) =>
-    requestJson<ArchitectureDefinition>(
-      `/api/v1/architectures/${encodeURIComponent(projectId)}`,
+    requestJson<WorkloadConfig>(
+      `/api/v1/workloads/${encodeURIComponent(projectId)}?regenerateIrm=${regenerateIrm}`,
       {
         method: 'PUT',
-        body: architecture,
+        body: workload,
         workspaceId,
         projectId,
       }
     ),
 };
 
+export const architectureApi = {
+  getBlueprint: (projectId: string, workspaceId?: string) =>
+    requestJson<ArchitectureDefinition>(
+      `/api/v1/architectures/${encodeURIComponent(projectId)}`,
+      { workspaceId, projectId }
+    ),
+  saveBlueprint: (
+    projectId: string,
+    patch: Record<string, unknown>,
+    workspaceId?: string
+  ) =>
+    requestJson<ArchitectureDefinition>(
+      `/api/v1/architectures/${encodeURIComponent(projectId)}`,
+      {
+        method: 'PUT',
+        body: patch,
+        workspaceId,
+        projectId,
+      }
+    ),
+  upsertNode: (projectId: string, node: Partial<InfrastructureResource>, workspaceId?: string) =>
+    requestJson<InfrastructureResource>(
+      `/api/v1/architectures/${encodeURIComponent(projectId)}/resources`,
+      {
+        method: 'POST',
+        body: node,
+        workspaceId,
+        projectId,
+      }
+    ),
+  removeNode: (projectId: string, resourceId: string, workspaceId?: string) =>
+    requestJson<{ deleted: boolean; id: string }>(
+      `/api/v1/architectures/${encodeURIComponent(projectId)}/resources/${encodeURIComponent(resourceId)}`,
+      {
+        method: 'DELETE',
+        workspaceId,
+        projectId,
+      }
+    ),
+  connectNodes: (
+    projectId: string,
+    sourceId: string,
+    targetId: string,
+    protocol = 'HTTPS/TLS',
+    workspaceId?: string
+  ) =>
+    requestJson<ArchitectureDefinition>(
+      `/api/v1/architectures/${encodeURIComponent(projectId)}/relationships`,
+      {
+        method: 'POST',
+        body: { sourceId, targetId, protocol },
+        workspaceId,
+        projectId,
+      }
+    ),
+  validate: (projectId: string) =>
+    requestJson<{
+      valid: boolean;
+      score: number;
+      checks: Array<{ code: string; title: string; passed: boolean; detail: string }>;
+    }>(`/api/v1/architectures/${encodeURIComponent(projectId)}/validate`, {
+      method: 'POST',
+      projectId,
+    }),
+  getOpenTofuHcl: (projectId: string) =>
+    requestJson<{ projectId: string; engine: string; hcl: string }>(
+      `/api/v1/architectures/${encodeURIComponent(projectId)}/iac`,
+      { projectId }
+    ),
+};
+
 export const recommendationApi = {
-  list: (workspaceId: string) =>
-    requestJson<PlatformRecommendationItem[]>('/api/v1/recommendations', { workspaceId }),
-  evaluateWorkload: (workload: WorkloadConfig, workspaceId: string) =>
-    requestJson<PlatformRecommendationItem[]>('/api/v1/recommendations/evaluate', {
+  list: (workspaceId?: string, projectId?: string) =>
+    requestJson<PlatformRecommendationItem[]>(
+      projectId
+        ? `/api/v1/recommendations?projectId=${encodeURIComponent(projectId)}`
+        : '/api/v1/recommendations',
+      { workspaceId }
+    ),
+  updateStatus: (recId: string, status: string, workspaceId?: string) =>
+    requestJson<PlatformRecommendationItem>(
+      `/api/v1/recommendations/${encodeURIComponent(recId)}/status`,
+      {
+        method: 'POST',
+        body: { status },
+        workspaceId,
+      }
+    ),
+  evaluateWorkload: (workload: WorkloadConfig, workspaceId?: string) =>
+    requestJson<Record<string, unknown>>('/api/v1/recommendations/evaluate', {
       method: 'POST',
       body: workload,
       workspaceId,
@@ -378,8 +580,8 @@ export const recommendationApi = {
 
 export const costEstimateApi = {
   estimate: submitBackendEstimate,
-  compareModels: (workload: WorkloadConfig, workspaceId: string) =>
-    requestJson<CostOptionBreakdown[]>('/api/v1/costs/compare', {
+  compareModels: (workload: WorkloadConfig, workspaceId?: string) =>
+    requestJson<{ options: CostOptionBreakdown[] }>('/api/v1/cost/compare', {
       method: 'POST',
       body: workload,
       workspaceId,
@@ -390,25 +592,52 @@ export const autoscalingApi = {
   simulate: (
     hourlyTrafficRps: number[],
     policy: ScalingPolicyConfig,
-    workspaceId?: string
+    workspaceId?: string,
+    projectId?: string
   ) =>
-    requestJson<AutoscalingSimulationSummary>('/api/v1/simulations/autoscaling', {
+    requestJson<{ results: AutoscalingSimulationSummary }>('/api/v1/simulations/autoscaling', {
       method: 'POST',
-      body: { hourlyTrafficRps, policy },
+      body: { hourlyTrafficRps, ...policy, projectId },
       workspaceId,
     }),
+  runSimulation: (
+    type: 'workload' | 'autoscaling' | 'performance' | 'failure' | 'capacity' | 'compare',
+    params: Record<string, unknown>,
+    isPublic = false
+  ) =>
+    requestJson<Record<string, unknown>>(
+      isPublic
+        ? `/api/v1/public/calculator/simulate/${encodeURIComponent(type)}`
+        : `/api/v1/simulations/${encodeURIComponent(type)}`,
+      {
+        method: 'POST',
+        body: params,
+      }
+    ),
 };
 
 export const scenarioApi = {
-  list: (workspaceId: string) =>
-    requestJson<SavedScenario[]>('/api/v1/scenarios', { workspaceId }),
-  create: (scenario: SavedScenario, workspaceId: string) =>
-    requestJson<SavedScenario>('/api/v1/scenarios', {
+  list: (workspaceId?: string) =>
+    requestJson<BackendScenarioRecord[]>('/api/v1/scenarios', { workspaceId }),
+  create: (
+    payload: {
+      name: string;
+      description: string;
+      workspaceId: string;
+      recommendedModel: string;
+      deploymentModel: string;
+      estimatedMonthlyInr: number;
+      workloadJson: string;
+      architectureJson: string;
+    },
+    workspaceId?: string
+  ) =>
+    requestJson<BackendScenarioRecord>('/api/v1/scenarios', {
       method: 'POST',
-      body: scenario,
+      body: payload,
       workspaceId,
     }),
-  remove: (scenarioId: string, workspaceId: string) =>
+  remove: (scenarioId: string, workspaceId?: string) =>
     requestJson<{ deleted: boolean }>(
       `/api/v1/scenarios/${encodeURIComponent(scenarioId)}`,
       {
@@ -419,56 +648,65 @@ export const scenarioApi = {
 };
 
 export const infrastructureApi = {
-  listResources: (workspaceId: string, projectId?: string) =>
-    requestJson<InfrastructureResource[]>('/api/v1/infrastructure/resources', {
-      workspaceId,
-      projectId,
+  listResources: (workspaceId?: string, projectId?: string) =>
+    requestJson<InfrastructureResource[]>(
+      projectId
+        ? `/api/v1/infrastructure/resources?projectId=${encodeURIComponent(projectId)}`
+        : '/api/v1/infrastructure/resources',
+      { workspaceId, projectId }
+    ),
+  verifyCloudAccount: (accountId: string) =>
+    requestJson<
+      CloudIntegrationItem & {
+        liveCredentialsPresent: boolean;
+        missingEnvironmentVariables: string[];
+      }
+    >(`/api/v1/cloud/accounts/${encodeURIComponent(accountId)}/verify`, {
+      method: 'POST',
     }),
-  generateOpenTofuPlan: (
-    payload: {
-      provider: string;
-      region: string;
-      resourceType: string;
-      name: string;
-      replicas: number;
-    },
-    workspaceId: string
-  ) =>
-    requestJson<{ planId: string; hcl: string; requiresApproval: boolean }>(
-      '/api/v1/provisioning/plan',
+};
+
+export const monitoringApi = {
+  getTelemetry: (projectId?: string, workspaceId?: string) =>
+    requestJson<{
+      provenance: string;
+      telemetryNotice: string;
+      points: MonitoringMetricPointRecord[];
+    }>(
+      projectId
+        ? `/api/v1/monitoring/metrics?projectId=${encodeURIComponent(projectId)}`
+        : '/api/v1/monitoring/metrics',
+      { workspaceId, projectId }
+    ),
+  ingestMetric: (payload: {
+    projectId: string;
+    cpuPct: number;
+    memoryPct: number;
+    diskIops: number;
+    networkMbps: number;
+    requestRps: number;
+    errorRatePct: number;
+    p95LatencyMs: number;
+  }) =>
+    requestJson<{ provenance: string; triggeredAlerts: string[] }>(
+      '/api/v1/monitoring/metrics/ingest',
       {
         method: 'POST',
         body: payload,
-        workspaceId,
       }
     ),
-};
-
-export interface LiveMonitoringSnapshot {
-  source: 'live' | 'last-known';
-  collectedAt: string;
-  points: Array<{
-    time: string;
-    cpu: number;
-    memory: number;
-    diskIops: number;
-    netMbps: number;
-  }>;
-}
-
-export const monitoringApi = {
-  getTelemetry: (projectId: string, window: '1h' | '6h' | '24h', workspaceId: string) =>
-    requestJson<LiveMonitoringSnapshot>(
-      `/api/v1/monitoring/telemetry?window=${encodeURIComponent(window)}`,
-      { workspaceId, projectId }
-    ),
+  updateIncident: (incidentId: string, status: IncidentItem['status']) =>
+    requestJson<IncidentItem>(`/api/v1/incidents/${encodeURIComponent(incidentId)}`, {
+      method: 'PUT',
+      body: { status },
+    }),
 };
 
 export const budgetApi = {
-  list: (workspaceId: string) =>
-    requestJson<BudgetItem[]>('/api/v1/budgets', { workspaceId }),
-  upsert: (budget: BudgetItem, workspaceId: string) =>
-    requestJson<BudgetItem>('/api/v1/budgets', {
+  list: (workspaceId?: string) =>
+    requestJson<BudgetItem[]>('/api/v1/finops/budgets', { workspaceId }),
+  upsert: (budget: Partial<BudgetItem>, workspaceId?: string) =>
+    requestJson<BudgetItem>('/api/v1/finops/budgets', {
       method: 'POST',
       body: budget,
       workspaceId,
@@ -476,40 +714,84 @@ export const budgetApi = {
 };
 
 export const pipelineApi = {
-  list: (workspaceId: string) =>
-    requestJson<CiCdPipelineItem[]>('/api/v1/pipelines', { workspaceId }),
-  analyzeFailure: (pipelineId: string, workspaceId: string) =>
+  list: (workspaceId?: string) =>
+    requestJson<CiCdPipelineItem[]>('/api/v1/devops/pipelines', { workspaceId }),
+  analyzeFailure: (pipelineId: string, workspaceId?: string) =>
     requestJson<{
-      rootCauseHypothesis: string;
+      probableRootCause: string;
       suggestedFix: string;
       confidencePct: number;
-    }>(`/api/v1/pipelines/${encodeURIComponent(pipelineId)}/analyze`, {
+    }>(`/api/v1/devops/pipelines/${encodeURIComponent(pipelineId)}/analyze-failure`, {
       method: 'POST',
       workspaceId,
     }),
 };
 
 export const approvalApi = {
-  list: (workspaceId: string) =>
+  list: (workspaceId?: string) =>
     requestJson<ApprovalOperationRequest[]>('/api/v1/approvals', { workspaceId }),
+  create: (payload: Record<string, unknown>, workspaceId?: string) =>
+    requestJson<ApprovalOperationRequest>('/api/v1/approvals', {
+      method: 'POST',
+      body: payload,
+      workspaceId,
+    }),
   decide: (
     approvalId: string,
-    decision: 'approved' | 'rejected',
-    workspaceId: string,
-    note?: string
+    decision: 'approved' | 'rejected' | 'executed',
+    workspaceId?: string
   ) =>
     requestJson<ApprovalOperationRequest>(
-      `/api/v1/approvals/${encodeURIComponent(approvalId)}/decision`,
+      `/api/v1/approvals/${encodeURIComponent(approvalId)}/decide`,
       {
         method: 'POST',
-        body: { decision, note },
+        body: { decision },
         workspaceId,
       }
     ),
 };
 
+export interface ApiKeyRecordDto {
+  id: string;
+  name: string;
+  keyPrefix: string;
+  scopes: string;
+  revoked: boolean;
+  lastUsedAt: string | null;
+  createdAt: string;
+  rawSecretOnce?: string;
+}
+
+export const identityApi = {
+  inviteMember: (payload: { name: string; email: string; role: string; workspaceId: string }) =>
+    requestJson<{ id: string; email: string; name: string; role: string; status: string }>(
+      '/api/v1/users/invitations',
+      {
+        method: 'POST',
+        body: payload,
+      }
+    ),
+  updateMemberRole: (userId: string, role: string) =>
+    requestJson<Record<string, unknown>>('/api/v1/organizations/current/members/role', {
+      method: 'POST',
+      body: { userId, role },
+    }),
+  listApiKeys: () => requestJson<ApiKeyRecordDto[]>('/api/v1/users/api-keys'),
+  createApiKey: (name: string, scopes = 'read:irm,read:cost,write:simulations') =>
+    requestJson<ApiKeyRecordDto>('/api/v1/users/api-keys', {
+      method: 'POST',
+      body: { name, scopes },
+    }),
+  revokeApiKey: (id: string) =>
+    requestJson<{ revoked: boolean; id: string }>(
+      `/api/v1/users/api-keys/${encodeURIComponent(id)}`,
+      { method: 'DELETE' }
+    ),
+};
+
 export interface AiChatResponsePayload {
   summary: string;
+  providerMode?: string;
   blocks?: Array<{
     source: 'deterministic' | 'simulated' | 'demo-telemetry' | 'ai-advisory' | 'connected-api';
     heading: string;
@@ -524,9 +806,9 @@ export const aiAssistantApi = {
       projectId: string;
       workload: WorkloadConfig;
     },
-    workspaceId: string
+    workspaceId?: string
   ) =>
-    requestJson<AiChatResponsePayload>('/ai/v1/chat', {
+    requestJson<AiChatResponsePayload>('/api/v1/ai/chat', {
       method: 'POST',
       body: payload,
       baseUrl: getConfiguredAiServiceUrl(),
@@ -535,40 +817,21 @@ export const aiAssistantApi = {
     }),
 };
 
-/**
- * Modular MEGHASTRA Backend Domain Service Registry
- * Prepared for Java 21 + Spring Boot + PostgreSQL/Supabase + FastAPI AI Microservice
- */
 export const cloudwiseServiceRegistry = {
-  auth: { basePath: '/api/v1/auth', status: 'Bearer Token + Tenant Headers Ready' },
-  workspaces: { basePath: '/api/v1/workspaces', status: 'Multi-tenant Workspace Scope Ready' },
-  projects: { basePath: '/api/v1/projects', status: 'Project Context Headers Ready' },
-  workloads: { basePath: '/api/v1/workloads', status: 'Typed Client Active (workloadApi)' },
-  estimate: { basePath: '/api/estimate', status: 'Integrated (Live Fetch — Mandatory)' },
-  health: { basePath: '/health', status: 'Integrated (Live Probe — Mandatory)' },
-  recommendations: {
-    basePath: '/api/v1/recommendations',
-    status: 'Typed Client Active (recommendationApi)',
-  },
-  architectures: {
-    basePath: '/api/v1/architectures',
-    status: 'Typed Client Active (architectureApi)',
-  },
-  simulations: {
-    basePath: '/api/v1/simulations/autoscaling',
-    status: 'Typed Client Active (autoscalingApi)',
-  },
-  scenarios: { basePath: '/api/v1/scenarios', status: 'Typed Client Active (scenarioApi)' },
-  monitoring: {
-    basePath: '/api/v1/monitoring/telemetry',
-    status: 'Typed Client Active (monitoringApi)',
-  },
-  budgets: { basePath: '/api/v1/budgets', status: 'Typed Client Active (budgetApi)' },
-  pipelines: { basePath: '/api/v1/pipelines', status: 'Typed Client Active (pipelineApi)' },
-  provisioning: {
-    basePath: '/api/v1/provisioning/plan',
-    status: 'Typed Client Active (infrastructureApi)',
-  },
-  approvals: { basePath: '/api/v1/approvals', status: 'Typed Client Active (approvalApi)' },
-  aiAssistant: { basePath: '/ai/v1/chat', status: 'Typed Client Active (aiAssistantApi)' },
+  auth: { basePath: '/api/v1/auth', status: 'Live SQL + JWT + Refresh Rotation' },
+  bootstrap: { basePath: '/api/v1/platform/bootstrap', status: 'Live Consolidated SQL Hydration' },
+  workspaces: { basePath: '/api/v1/workspaces', status: 'Live Tenant-Isolated SQL CRUD' },
+  projects: { basePath: '/api/v1/projects', status: 'Live Tenant-Isolated SQL CRUD' },
+  workloads: { basePath: '/api/v1/workloads/{projectId}', status: 'Live Versioned SQL Persistence' },
+  architectures: { basePath: '/api/v1/architectures/{projectId}', status: 'Canonical IRM + OpenTofu HCL' },
+  recommendations: { basePath: '/api/v1/recommendations', status: 'Deterministic 8-Model Rule Engine' },
+  cost: { basePath: '/api/v1/cost/estimate', status: 'Pricing Catalog + ABES Rate Card' },
+  simulations: { basePath: '/api/v1/simulations/{type}', status: '6 Deterministic Simulators Active' },
+  scenarios: { basePath: '/api/v1/scenarios', status: 'Live SQL + Revocable Share Links' },
+  cloud: { basePath: '/api/v1/cloud/accounts', status: 'Provider SPI (AWS Priority + Sandbox)' },
+  approvals: { basePath: '/api/v1/approvals', status: '9-Stage Guarded Human Approval Engine' },
+  monitoring: { basePath: '/api/v1/monitoring/metrics', status: 'Provenance-Tagged Time-Series' },
+  finops: { basePath: '/api/v1/finops/budgets', status: 'Live SQL Budgets & Optimization Ledger' },
+  devops: { basePath: '/api/v1/devops/pipelines', status: 'CI/CD + HMAC-SHA256 Webhooks' },
+  aiAssistant: { basePath: '/api/v1/ai/chat', status: 'SQL-Grounded Advisory + Token Audit' },
 } as const;

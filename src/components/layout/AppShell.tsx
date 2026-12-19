@@ -54,7 +54,10 @@ export function AppShell() {
     recommendations,
     incidents,
     backendStatus,
+    hydrationState,
+    clearMutationError,
     probeBackendHealth,
+    hydrateFromBackend,
     updateWorkload,
   } = useCloudWiseStore();
 
@@ -112,8 +115,11 @@ export function AppShell() {
 
   useEffect(() => {
     probeBackendHealth();
+    if (accessToken) {
+      void hydrateFromBackend();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [accessToken, user?.organizationId]);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -712,7 +718,48 @@ export function AppShell() {
         {/* Architectural 1px Framed Page Container (Matching Screenshots 1, 2, 3, 4) */}
         <main className="flex-1 px-4 sm:px-6 lg:px-8 pb-10">
           <div className="max-w-[1320px] mx-auto border-x border-[#E3E8EE] bg-white/92 min-h-[calc(100vh-80px)] px-4 sm:px-7 lg:px-10 py-6">
-            <Outlet />
+            {hydrationState.lastMutationError && (
+              <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 flex items-center justify-between gap-3 text-xs text-rose-900">
+                <span>
+                  <strong>Backend Policy / RBAC Notice:</strong> {hydrationState.lastMutationError}
+                </span>
+                <button
+                  onClick={clearMutationError}
+                  className="font-semibold underline shrink-0"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+
+            {!hydrationState.hydrated && hydrationState.loading ? (
+              <div className="cw-card p-8 text-center space-y-2 my-8">
+                <RefreshCw className="w-5 h-5 animate-spin text-[#2459C9] mx-auto" />
+                <div className="text-sm font-bold text-[#0A2540]">
+                  Hydrating Canonical IRM &amp; Tenant Workspace from MEGHASTRA SQL...
+                </div>
+                <div className="text-xs text-[#5C6B80]">
+                  Loading verified workloads, architectures, FinOps budgets, and audit trail.
+                </div>
+              </div>
+            ) : !hydrationState.hydrated && hydrationState.error ? (
+              <div className="cw-card p-8 text-center space-y-3 my-8 border-rose-200">
+                <div className="text-sm font-bold text-rose-700">
+                  Unable to Hydrate Workspace from MEGHASTRA Backend
+                </div>
+                <p className="text-xs text-[#425466] max-w-lg mx-auto">
+                  {hydrationState.error} — MEGHASTRA does not silently substitute fabricated mock data when an authenticated backend request fails.
+                </p>
+                <button
+                  onClick={() => void hydrateFromBackend()}
+                  className="cw-btn-primary px-4 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" /> Retry SQL Hydration
+                </button>
+              </div>
+            ) : (
+              <Outlet />
+            )}
           </div>
         </main>
       </div>
