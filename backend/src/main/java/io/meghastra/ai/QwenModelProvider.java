@@ -26,7 +26,10 @@ public class QwenModelProvider implements ModelProvider {
     this.config = config;
     this.objectMapper = objectMapper;
     this.httpClient =
-        HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+        HttpClient.newBuilder()
+            .version(HttpClient.Version.HTTP_1_1)
+            .connectTimeout(Duration.ofSeconds(5))
+            .build();
   }
 
   @Override

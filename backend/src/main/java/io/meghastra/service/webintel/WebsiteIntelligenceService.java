@@ -145,7 +145,11 @@ public class WebsiteIntelligenceService {
     this.crawlerBaseUrl = crawlerBaseUrl.replaceAll("/+$", "");
     this.crawlerInternalKey = crawlerInternalKey;
     this.crawlerTimeoutMs = crawlerTimeoutMs;
-    this.httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+    this.httpClient =
+        HttpClient.newBuilder()
+            .version(HttpClient.Version.HTTP_1_1)
+            .connectTimeout(Duration.ofSeconds(5))
+            .build();
   }
 
   /**
